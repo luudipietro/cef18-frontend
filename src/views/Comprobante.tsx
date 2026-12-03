@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Comprobante as TComprobante } from '../api/tipos'
-import escudo from '../assets/escudo.png'
+import escudo from '../assets/escudo-negro.png'
 import { dinero2, escribiendo, fechaHora } from '../utils/formato'
 
-/** Comprobante imprimible (la barra y los botones se ocultan al imprimir). */
+/** Comprobante imprimible en blanco y negro (la barra y los botones se ocultan al imprimir). */
 export function Comprobante() {
   const { cobroId } = useParams()
   const navegar = useNavigate()
@@ -16,13 +16,13 @@ export function Comprobante() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (escribiendo(e)) return
-      if (e.key === 'p' || e.key === 'P') { e.preventDefault(); window.print() }
-      else if (e.key === 'Enter' || e.key === 'Escape') navegar('/cobros')
+      if (escribiendo(e) || e.ctrlKey || e.altKey) return
+      if (e.key === 'Enter') navegar('/cobros')
+      else if (e.key === 'Escape' && c) navegar(`/cobros/${c.socio_id}`)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [navegar])
+  }, [navegar, c])
 
   if (!c) return <section className="pagina">{error ? <div className="error">{error}</div> : <p className="vacio">Cargando…</p>}</section>
   const hayDescuento = c.lineas.some((l) => l.descuento_pct > 0)
@@ -31,8 +31,8 @@ export function Comprobante() {
     <section className="pagina comprobante-pagina">
       <div className="acciones no-imprimir">
         <span className="ok-grande">✓ Cobro registrado</span>
-        <button className="btn-secundario" onClick={() => navegar(`/cobros/${c.socio_id}`)}>Volver al socio</button>
-        <button className="btn-secundario" onClick={() => window.print()}>Imprimir <kbd>P</kbd></button>
+        <button className="btn-secundario" onClick={() => navegar(`/cobros/${c.socio_id}`)}>Volver al socio <kbd>Esc</kbd></button>
+        <button className="btn-secundario" onClick={() => window.print()}>Imprimir <kbd>Ctrl P</kbd></button>
         <button className="btn-principal" onClick={() => navegar('/cobros')}>NUEVO COBRO <kbd>↵</kbd></button>
       </div>
       <article className="comprobante">
@@ -74,7 +74,6 @@ export function Comprobante() {
           <div className="comp-total"><span>TOTAL</span><strong>$ {dinero2(c.total)}</strong></div>
         </div>
         <p className="comp-letras">{c.total_en_letras}</p>
-        <div className="comp-firma"><span>Firma y sello</span></div>
         <p className="comp-legal">Comprobante no válido como factura.</p>
       </article>
     </section>

@@ -25,7 +25,7 @@ export interface SocioResumen {
 export interface Socio {
   id: number; numero_socio: number; dni: string; nombre: string; apellido: string
   fecha_nacimiento: string | null; genero: string | null; telefono: string | null
-  direccion: string | null; email: string | null; obra_social: string | null
+  direccion: string | null; email: string | null
   adulto_nombre: string | null; adulto_telefono: string | null; fecha_ingreso: string
   modalidad_seguro: 'UNICO' | 'CUOTAS'; activo: boolean; categoria: Categoria; arancel: Arancel
 }

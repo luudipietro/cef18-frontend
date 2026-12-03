@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
-import type { Autorizante, Cargo, Comprobante, EstadoCuenta, MetodoPago, Producto } from '../api/tipos'
+import type { Autorizante, Cargo, Comprobante, EstadoCuenta, MetodoPago } from '../api/tipos'
 import { useSesion } from '../auth/AuthContext'
-import { Recibo, calcularTotales, type Descuento, type Pago } from '../components/Recibo'
+import { Confirmacion } from '../components/Confirmacion'
+import { Recibo, calcularTotales, montosDePago, type Descuento, type Pago } from '../components/Recibo'
 import { LeyendaTemporada, Temporada } from '../components/Temporada'
 import { centavos, dinero, escribiendo, fechaHora, iniciales } from '../utils/formato'
 
@@ -14,7 +15,7 @@ function siguientePeriodo(cargos: Cargo[]): string {
   return `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}`
 }
 
-/** Carnet del socio + cargos pendientes + recibo en vivo. */
+/** Datos del socio + cargos pendientes + recibo en vivo. */
 export function Cobro() {
   const { socioId } = useParams()
   const navegar = useNavigate()
@@ -23,17 +24,16 @@ export function Cobro() {
   const [ec, setEc] = useState<EstadoCuenta | null>(null)
   const [metodos, setMetodos] = useState<MetodoPago[]>([])
   const [autorizantes, setAutorizantes] = useState<Autorizante[]>([])
-  const [productos, setProductos] = useState<Producto[]>([])
+  const [reglaSeguro, setReglaSeguro] = useState(true)
   const [seleccion, setSeleccion] = useState<Record<number, string>>({}) // cargo_id -> monto a pagar
   const [foco, setFoco] = useState(0)
   const [descuento, setDescuento] = useState<Descuento | null>(null)
   const [pagos, setPagos] = useState<Pago[]>([])
   const [error, setError] = useState('')
-  const [aviso, setAviso] = useState(state?.recienCreado ? 'Socio registrado: se generaron la matrícula, el seguro y la cuota del mes.' : '')
+  const [aviso, setAviso] = useState(state?.recienCreado ? 'Socio registrado: se generaron el seguro y la cuota del mes.' : '')
+  const [confirmando, setConfirmando] = useState(false)
   const [enviando, setEnviando] = useState(false)
-  const [agregando, setAgregando] = useState(false)
   const cobrador = puede('SECRETARIO', 'ADMIN')
-  const admin = puede('ADMIN')
 
   const cargar = useCallback(async () => {
     try {
@@ -44,14 +44,25 @@ export function Cobro() {
   useEffect(() => {
     cargar()
     api<MetodoPago[]>('/metodos-pago').then((m) => { setMetodos(m); setPagos([{ metodoId: String(m[0]?.id ?? ''), monto: '' }]) })
-    api<Producto[]>('/productos').then((p) => setProductos(p.filter((x) => !['CUOTA', 'SEGURO', 'MATRICULA'].includes(x.tipo))))
+    api<{ seguro_antes_que_cuota: boolean }>('/configuracion').then((c) => setReglaSeguro(c.seguro_antes_que_cuota)).catch(() => {})
     if (cobrador) api<Autorizante[]>('/usuarios/autorizantes').then(setAutorizantes).catch(() => {})
   }, [cargar, cobrador])
 
-  const pendientes = ec?.pendientes ?? []
+  const pendientes = useMemo(() => ec?.pendientes ?? [], [ec])
   const lineas = useMemo(() => pendientes.filter((c) => c.id in seleccion)
     .map((c) => ({ cargo: c, monto: Math.min(centavos(Number(seleccion[c.id]) || 0), c.saldo) }))
     .filter((l) => l.monto > 0), [pendientes, seleccion])
+
+  // RN-11: la cuota social requiere el seguro pagado (si va en cuotas, alcanza la primera)
+  const primerSeguro = useMemo(() => (ec?.cargos ?? []).filter((c) => c.tipo === 'SEGURO' && c.estado !== 'ANULADO')
+    .sort((a, b) => a.id - b.id)[0], [ec])
+  const bloqueo = useMemo(() => {
+    if (!reglaSeguro || !primerSeguro || primerSeguro.estado === 'PAGADO') return null
+    if (!lineas.some((l) => l.cargo.tipo === 'CUOTA')) return null
+    const incluido = lineas.find((l) => l.cargo.id === primerSeguro.id)
+    if (incluido && incluido.monto >= primerSeguro.saldo) return null
+    return `Para cobrar la cuota social primero hay que cobrar «${primerSeguro.detalle}» completo.`
+  }, [reglaSeguro, primerSeguro, lineas])
 
   const alternar = (c: Cargo) => setSeleccion((s) => {
     const n = { ...s }
@@ -60,10 +71,15 @@ export function Cobro() {
     return n
   })
 
-  const cobrar = useCallback(async () => {
-    if (!ec || lineas.length === 0) return
-    const { total } = calcularTotales(lineas, descuento)
-    const otros = centavos(pagos.slice(1).reduce((a, x) => a + (Number(x.monto) || 0), 0))
+  const { total } = calcularTotales(lineas, descuento)
+  const montos = montosDePago(pagos, total)
+
+  const pedirConfirmacion = useCallback(() => {
+    if (lineas.length > 0 && !bloqueo && !enviando) setConfirmando(true)
+  }, [lineas, bloqueo, enviando])
+
+  const cobrar = async () => {
+    if (!ec) return
     const body = {
       socio_id: ec.socio.id,
       lineas: lineas.map((l) => ({
@@ -71,8 +87,7 @@ export function Cobro() {
         monto_nominal: l.monto < l.cargo.saldo ? l.monto : undefined,
         ...(descuento ? { descuento_pct: descuento.pct, motivo_descuento: descuento.motivo, autorizado_por: Number(descuento.autorizadoPor) } : {}),
       })),
-      pagos: pagos.map((x, i) => ({ metodo_pago_id: Number(x.metodoId), monto: i === 0 ? centavos(total - otros) : Number(x.monto) }))
-        .filter((x) => x.monto > 0),
+      pagos: pagos.map((x, i) => ({ metodo_pago_id: Number(x.metodoId), monto: montos[i] })).filter((x) => x.monto > 0),
     }
     setEnviando(true)
     setError('')
@@ -81,25 +96,27 @@ export function Cobro() {
       navegar(`/comprobante/${comp.cobro_id}`)
     } catch (e) {
       setError((e as Error).message)
+      setConfirmando(false)
     } finally {
       setEnviando(false)
     }
-  }, [ec, lineas, descuento, pagos, navegar])
+  }
 
-  // Atajos: ↑↓ mueven el foco, espacio marca, Ctrl+Enter cobra, Esc vuelve a la búsqueda
+  // Atajos: ↑↓ mueven el foco, espacio marca, Ctrl+Enter pide confirmación, Esc vuelve a la búsqueda
   useEffect(() => {
+    if (confirmando) return
     const onKey = (e: KeyboardEvent) => {
       const enCuerpo = (e.target as HTMLElement | null)?.tagName === 'BODY'
-      if (e.key === 'Enter' && (e.ctrlKey || enCuerpo) && lineas.length > 0) { e.preventDefault(); cobrar(); return }
+      if (e.key === 'Enter' && (e.ctrlKey || enCuerpo)) { e.preventDefault(); pedirConfirmacion(); return }
       if (escribiendo(e)) return
       if (e.key === 'ArrowDown') { e.preventDefault(); setFoco((f) => Math.min(f + 1, pendientes.length - 1)) }
       else if (e.key === 'ArrowUp') { e.preventDefault(); setFoco((f) => Math.max(f - 1, 0)) }
-      else if (e.key === ' ' && pendientes[foco]) { e.preventDefault(); alternar(pendientes[foco]) }
+      else if (e.key === ' ' && pendientes[foco] && cobrador) { e.preventDefault(); alternar(pendientes[foco]) }
       else if (e.key === 'Escape') navegar('/cobros')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [pendientes, foco, lineas, cobrar, navegar])
+  }, [pendientes, foco, confirmando, pedirConfirmacion, navegar, cobrador])
 
   const adelantar = async () => {
     if (!ec) return
@@ -109,16 +126,6 @@ export function Cobro() {
       await cargar()
       setSeleccion((s) => ({ ...s, [c.id]: String(c.saldo) }))
       setAviso(`Se generó la ${c.detalle.toLowerCase()} por adelantado.`)
-    } catch (e) { setError((e as Error).message) }
-  }
-
-  const agregarConcepto = async (productoId: string) => {
-    if (!ec || !productoId) return
-    try {
-      const c = await api<Cargo>('/cargos/producto', { method: 'POST', body: { socio_id: ec.socio.id, producto_id: Number(productoId) } })
-      await cargar()
-      setSeleccion((s) => ({ ...s, [c.id]: String(c.saldo) }))
-      setAgregando(false)
     } catch (e) { setError((e as Error).message) }
   }
 
@@ -134,13 +141,14 @@ export function Cobro() {
 
   if (!ec) return <section className="pagina">{error ? <div className="error">{error}</div> : <p className="vacio">Cargando…</p>}</section>
   const s = ec.socio
+  const nombreMetodo = (id: string) => metodos.find((m) => String(m.id) === id)?.nombre ?? ''
 
   return (
     <section className="pagina cobro">
       <div className="cobro-izq">
         <article className="carnet-grande">
           <header>
-            <span>CARNET DE SOCIO</span>
+            <span>SOCIO</span>
             <strong>Nº {String(s.numero_socio).padStart(4, '0')}</strong>
           </header>
           <div className="carnet-grande-cuerpo">
@@ -169,7 +177,7 @@ export function Cobro() {
           <span className="deuda-total">Deuda: <strong>{dinero(ec.deuda)}</strong></span>
         </div>
         <ul className="cargos">
-          {pendientes.length === 0 && <li className="vacio">No tiene cargos pendientes. 🎉</li>}
+          {pendientes.length === 0 && <li className="vacio">No tiene cargos pendientes.</li>}
           {pendientes.map((c, i) => {
             const sel = c.id in seleccion
             return (
@@ -182,7 +190,9 @@ export function Cobro() {
                     title="Podés cobrar una parte (pago a cuenta)"
                     onChange={(e) => setSeleccion((x) => ({ ...x, [c.id]: e.target.value.replace(',', '.') }))} />
                 ) : <span className="cargo-saldo">{dinero(c.saldo)}</span>}
-                {admin && c.estado === 'PENDIENTE' && <button className="enlace rojo" onClick={() => anular(c)} title="Anular cargo">Anular</button>}
+                {cobrador && c.estado === 'PENDIENTE'
+                  ? <button className="enlace rojo" onClick={() => anular(c)} title="Anular cargo (por ejemplo, por lesión)">Anular</button>
+                  : <span />}
               </li>
             )
           })}
@@ -190,12 +200,6 @@ export function Cobro() {
         {cobrador && (
           <div className="botonera">
             <button className="btn-pildora" onClick={adelantar}>+ Adelantar cuota</button>
-            {!agregando ? <button className="btn-pildora" onClick={() => setAgregando(true)}>+ Torneo / otro concepto</button> : (
-              <select className="btn-pildora" autoFocus defaultValue="" onChange={(e) => agregarConcepto(e.target.value)} onBlur={() => setAgregando(false)}>
-                <option value="" disabled>Elegir concepto…</option>
-                {productos.map((p) => <option key={p.id} value={p.id}>{p.nombre} — {dinero(p.precio_base)}</option>)}
-              </select>
-            )}
           </div>
         )}
         {ec.cobros.length > 0 && (
@@ -213,9 +217,24 @@ export function Cobro() {
 
       {cobrador ? (
         <Recibo socio={s} lineas={lineas} descuento={descuento} setDescuento={setDescuento} pagos={pagos} setPagos={setPagos}
-          metodos={metodos} autorizantes={autorizantes} onCobrar={cobrar} enviando={enviando} error={error} />
+          metodos={metodos} autorizantes={autorizantes} bloqueo={bloqueo}
+          onResolverBloqueo={primerSeguro ? () => setSeleccion((x) => ({ ...x, [primerSeguro.id]: String(primerSeguro.saldo) })) : undefined}
+          onCobrar={pedirConfirmacion} enviando={enviando} error={error} />
       ) : (
         <aside className="recibo"><div className="recibo-papel"><p className="recibo-vacio">Tu rol permite consultar el estado de cuenta, pero no registrar cobros.</p></div></aside>
+      )}
+
+      {confirmando && (
+        <Confirmacion titulo="¿Confirmás el cobro?" textoConfirmar="CONFIRMAR COBRO" ocupado={enviando}
+          onConfirmar={cobrar} onCancelar={() => setConfirmando(false)}>
+          <p><strong>{s.apellido.toUpperCase()}, {s.nombre}</strong> · Nº {String(s.numero_socio).padStart(4, '0')}</p>
+          <ul className="modal-lista">
+            {lineas.map((l) => <li key={l.cargo.id}><span>{l.cargo.detalle}</span><span>{dinero(l.monto)}</span></li>)}
+            {descuento && <li><span>Descuento {descuento.pct}%</span><span>-{dinero(calcularTotales(lineas, descuento).descuento)}</span></li>}
+          </ul>
+          <p className="modal-total"><span>Total</span><strong>{dinero(total)}</strong></p>
+          <p className="suave">{pagos.map((x, i) => montos[i] > 0 ? `${nombreMetodo(x.metodoId)} ${dinero(montos[i])}` : '').filter(Boolean).join(' · ')}</p>
+        </Confirmacion>
       )}
     </section>
   )

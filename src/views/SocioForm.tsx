@@ -8,7 +8,7 @@ import { dinero, fecha, hoyISO } from '../utils/formato'
 type Campos = Record<string, string>
 
 const VACIO: Campos = {
-  apellido: '', nombre: '', dni: '', fecha_nacimiento: '', genero: 'M', obra_social: '', direccion: '',
+  apellido: '', nombre: '', dni: '', fecha_nacimiento: '', genero: 'M', direccion: '',
   telefono: '', email: '', adulto_nombre: '', adulto_telefono: '', categoria_id: '', arancel_id: '',
   modalidad_seguro: 'UNICO', fecha_ingreso: '',
 }
@@ -35,7 +35,7 @@ export function SocioForm() {
         setSocio(s)
         setC({
           ...VACIO, apellido: s.apellido, nombre: s.nombre, dni: s.dni, fecha_nacimiento: s.fecha_nacimiento ?? '',
-          genero: s.genero ?? 'M', obra_social: s.obra_social ?? '', direccion: s.direccion ?? '',
+          genero: s.genero ?? 'M', direccion: s.direccion ?? '',
           telefono: s.telefono ?? '', email: s.email ?? '', adulto_nombre: s.adulto_nombre ?? '',
           adulto_telefono: s.adulto_telefono ?? '', categoria_id: String(s.categoria.id),
           arancel_id: String(s.arancel.id), modalidad_seguro: s.modalidad_seguro,
@@ -67,7 +67,7 @@ export function SocioForm() {
     const body = {
       dni: c.dni, nombre: c.nombre, apellido: c.apellido, fecha_nacimiento: vacioANull(c.fecha_nacimiento),
       genero: vacioANull(c.genero), telefono: vacioANull(c.telefono), direccion: vacioANull(c.direccion),
-      email: vacioANull(c.email), obra_social: vacioANull(c.obra_social), adulto_nombre: vacioANull(c.adulto_nombre),
+      email: vacioANull(c.email), adulto_nombre: vacioANull(c.adulto_nombre),
       adulto_telefono: vacioANull(c.adulto_telefono), categoria_id: Number(c.categoria_id), arancel_id: Number(c.arancel_id),
       ...(edicion ? {} : { modalidad_seguro: c.modalidad_seguro, fecha_ingreso: c.fecha_ingreso }),
     }
@@ -119,7 +119,6 @@ export function SocioForm() {
               <option value="M">Masculino</option><option value="F">Femenino</option><option value="X">Otro</option>
             </select>
           </label>
-          {campo('obra_social', 'Obra social')}
           {campo('direccion', 'Dirección', { ancho: 'largo' })}
           {campo('telefono', 'Celular del jugador')}
           {campo('email', 'Email', { type: 'email' })}
@@ -159,7 +158,7 @@ export function SocioForm() {
             <p className="nota">Ingresó el {fecha(socio.fecha_ingreso)} · Seguro: {socio.modalidad_seguro === 'UNICO' ? 'pago único' : 'en cuotas'}</p>
           )}
         </fieldset>
-        {!edicion && <p className="nota">Al confirmar el alta se generan automáticamente la matrícula, el seguro y la cuota del mes de ingreso.</p>}
+        {!edicion && <p className="nota">Al confirmar el alta se generan automáticamente el seguro y la cuota del mes de ingreso.</p>}
         {error && <div className="error" role="alert">{error}</div>}
         <div className="acciones">
           <button type="button" className="btn-secundario" onClick={() => navegar(-1)}>Volver <kbd>Esc</kbd></button>

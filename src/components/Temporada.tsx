@@ -8,13 +8,13 @@ const ESTADOS: Record<string, { clase: string; texto: string }> = {
 }
 
 /** Los 12 meses de la cuota social, como casilleros de un fixture. */
-export function Temporada({ estados, grande = false }: { estados: string; grande?: boolean }) {
+export function Temporada({ estados, grande = false, compacta = false }: { estados: string; grande?: boolean; compacta?: boolean }) {
   return (
-    <div className={`temporada${grande ? ' grande' : ''}`} role="list" aria-label="Temporada de cuotas">
+    <div className={`temporada${grande ? ' grande' : ''}${compacta ? ' compacta' : ''}`} role="list" aria-label="Cuotas del año">
       {estados.split('').map((e, i) => (
         <div key={i} className="mes" role="listitem" title={`${MESES[i]}: ${ESTADOS[e]?.texto ?? ''}`}>
           <span className={`casilla ${ESTADOS[e]?.clase ?? ''}`}>{e === 'A' ? '×' : ''}</span>
-          <span className="letra">{MESES_CORTOS[i]}</span>
+          {!compacta && <span className="letra">{MESES_CORTOS[i]}</span>}
         </div>
       ))}
     </div>

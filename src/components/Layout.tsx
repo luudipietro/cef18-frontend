@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import escudo from '../assets/escudo.png'
 import { useSesion } from '../auth/AuthContext'
-import { ROLES, escribiendo } from '../utils/formato'
+import { ROLES } from '../utils/formato'
 
 const DORSALES = [
   { num: '1', nombre: 'Socios', ruta: '/socios', prefijos: ['/socios'] },
@@ -28,13 +28,15 @@ export function Layout() {
   const { pathname } = useLocation()
   const navegar = useNavigate()
 
+  // Atajos con Alt: funcionan aunque el cursor esté en un campo de texto.
+  // (Ctrl+N y Ctrl+1…4 los reserva el navegador para ventanas y pestañas.)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || escribiendo(e)) return
-      const d = DORSALES.find((x) => x.num === e.key)
+      if (!e.altKey || e.ctrlKey || e.metaKey) return
+      const d = DORSALES.find((x) => e.code === `Digit${x.num}` || e.code === `Numpad${x.num}`)
       if (d) { e.preventDefault(); navegar(d.ruta) }
-      else if (e.key === '/') { e.preventDefault(); window.dispatchEvent(new Event('cef18:buscar')); if (!pathname.startsWith('/socios') && pathname !== '/cobros') navegar('/socios') }
-      else if ((e.key === 'n' || e.key === 'N') && puede('SECRETARIO', 'ADMIN')) { e.preventDefault(); navegar('/socios/nuevo') }
+      else if (e.code === 'KeyB') { e.preventDefault(); window.dispatchEvent(new Event('cef18:buscar')); if (!pathname.startsWith('/socios') && pathname !== '/cobros') navegar('/socios') }
+      else if (e.code === 'KeyN' && puede('SECRETARIO', 'ADMIN')) { e.preventDefault(); navegar('/socios/nuevo') }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -47,13 +49,14 @@ export function Layout() {
           {DORSALES.map((d) => {
             const activo = d.prefijos.some((p) => pathname.startsWith(p))
             return (
-              <Link key={d.num} to={d.ruta} className={`dorsal${activo ? ' activo' : ''}`} aria-current={activo ? 'page' : undefined}>
+              <Link key={d.num} to={d.ruta} className={`dorsal${activo ? ' activo' : ''}`} aria-current={activo ? 'page' : undefined}
+                title={`Alt + ${d.num}`} aria-keyshortcuts={`Alt+${d.num}`}>
                 <span className="dorsal-num">{d.num}</span>
                 <span className="dorsal-nombre">{d.nombre}</span>
               </Link>
             )
           })}
-          <span className="atajos">teclas 1 · 2 · 3 · 4</span>
+          <span className="atajos">Alt + 1 · 2 · 3 · 4</span>
         </nav>
         <div className="barra-usuario">
           <div>

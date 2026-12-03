@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import sintesis from '../assets/sintesis-azul.png'
+import logo from '../assets/sintesis-negro.png'
 import type { Autorizante, Cargo, MetodoPago, Socio } from '../api/tipos'
 import { centavos, dinero, dinero2 } from '../utils/formato'
 
@@ -16,6 +16,8 @@ interface Props {
   setPagos: (p: Pago[]) => void
   metodos: MetodoPago[]
   autorizantes: Autorizante[]
+  bloqueo: string | null          // regla de negocio que impide cobrar (por ejemplo, falta el seguro)
+  onResolverBloqueo?: () => void
   onCobrar: () => void
   enviando: boolean
   error: string
@@ -28,19 +30,22 @@ export function calcularTotales(lineas: LineaRecibo[], descuento: Descuento | nu
   return { nominal, total, descuento: centavos(nominal - total) }
 }
 
-/** Ticket que se "imprime" en vivo a medida que se eligen cargos. Es también el comprobante. */
+/** Montos de cada forma de pago: la primera se completa sola con lo que falta. */
+export function montosDePago(pagos: Pago[], total: number) {
+  const otros = centavos(pagos.slice(1).reduce((a, x) => a + (Number(x.monto) || 0), 0))
+  return pagos.map((x, i) => (i === 0 ? centavos(total - otros) : Number(x.monto) || 0))
+}
+
+/** Ticket en blanco y negro que se "imprime" en vivo a medida que se eligen cargos. */
 export function Recibo(p: Props) {
   const { nominal, total, descuento } = calcularTotales(p.lineas, p.descuento)
   const [ahora, setAhora] = useState(() => new Date())
-  const [verDescuento, setVerDescuento] = useState(false)
   useEffect(() => { const id = setInterval(() => setAhora(new Date()), 30_000); return () => clearInterval(id) }, [])
 
-  // La primera forma de pago se completa sola con lo que falta
-  const otros = centavos(p.pagos.slice(1).reduce((a, x) => a + (Number(x.monto) || 0), 0))
-  const primero = centavos(total - otros)
-  const resta = centavos(total - primero - otros)
+  const montos = montosDePago(p.pagos, total)
+  const primero = montos[0] ?? 0
   const descuentoIncompleto = !!p.descuento && (p.descuento.pct <= 0 || !p.descuento.motivo.trim() || !p.descuento.autorizadoPor)
-  const valido = p.lineas.length > 0 && primero >= 0 && resta === 0 && !descuentoIncompleto && !p.enviando
+  const valido = p.lineas.length > 0 && primero >= 0 && !descuentoIncompleto && !p.bloqueo && !p.enviando
 
   const setPago = (i: number, campo: keyof Pago, v: string) =>
     p.setPagos(p.pagos.map((x, j) => (j === i ? { ...x, [campo]: v } : x)))
@@ -49,7 +54,7 @@ export function Recibo(p: Props) {
     <aside className="recibo" aria-label="Recibo en vivo">
       <div className="recibo-papel">
         <header className="recibo-cabeza">
-          <img src={sintesis} alt="" />
+          <img src={logo} alt="" />
           <div>
             <div className="recibo-titulo">CEF 18 · RECIBO</div>
             <div className="mono suave">Nº se asigna al cobrar · {ahora.toLocaleDateString('es-AR')} {ahora.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</div>
@@ -68,7 +73,7 @@ export function Recibo(p: Props) {
               </li>
             ))}
             {descuento > 0 && (
-              <li className="mono rojo entra"><span>Desc. {p.descuento?.pct}% · {p.descuento?.motivo}</span><span>-{dinero2(descuento)}</span></li>
+              <li className="mono entra"><span>Desc. {p.descuento?.pct}% · {p.descuento?.motivo}</span><span>-{dinero2(descuento)}</span></li>
             )}
             {p.descuento && descuento > 0 && (
               <li className="mono suave"><span>  autoriza: {p.autorizantes.find((a) => String(a.id) === p.descuento?.autorizadoPor)?.nombre ?? '—'}</span></li>
@@ -84,10 +89,10 @@ export function Recibo(p: Props) {
 
         <div className="recibo-descuento">
           {!p.descuento ? (
-            <button className="enlace" onClick={() => { p.setDescuento({ pct: 10, motivo: '', autorizadoPor: '' }); setVerDescuento(true) }}
+            <button className="enlace" onClick={() => p.setDescuento({ pct: 10, motivo: '', autorizadoPor: '' })}
               disabled={p.lineas.length === 0}>% Aplicar descuento</button>
           ) : (
-            <div className={`panel-descuento${verDescuento ? '' : ' compacto'}`}>
+            <div className="panel-descuento">
               <label>%<input type="number" min={1} max={100} value={p.descuento.pct}
                 onChange={(e) => p.setDescuento({ ...p.descuento!, pct: Number(e.target.value) })} /></label>
               <label className="flex">Motivo<input value={p.descuento.motivo} placeholder="Ej.: pago adelantado"
@@ -97,7 +102,7 @@ export function Recibo(p: Props) {
                 <option value="">Elegir…</option>
                 {p.autorizantes.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
               </select></label>
-              <button className="enlace rojo" onClick={() => { p.setDescuento(null); setVerDescuento(false) }} title="Quitar descuento">✕</button>
+              <button className="enlace" onClick={() => p.setDescuento(null)} title="Quitar descuento">✕</button>
             </div>
           )}
         </div>
@@ -114,19 +119,26 @@ export function Recibo(p: Props) {
               <input className="monto" inputMode="decimal" value={x.monto} placeholder="0"
                 onChange={(e) => setPago(i, 'monto', e.target.value.replace(',', '.'))} autoFocus aria-label="Monto" />
             )}
-            {i > 0 && <button className="enlace rojo" onClick={() => p.setPagos(p.pagos.filter((_, j) => j !== i))} aria-label="Quitar">✕</button>}
+            {i > 0 && <button className="enlace" onClick={() => p.setPagos(p.pagos.filter((_, j) => j !== i))} aria-label="Quitar">✕</button>}
           </div>
         ))}
         <div className="fila-entre">
           <button className="enlace" onClick={() => p.setPagos([...p.pagos, { metodoId: String(p.metodos[1]?.id ?? p.metodos[0]?.id), monto: '' }])}
             disabled={p.lineas.length === 0 || p.pagos.length >= p.metodos.length}>+ dividir en otro método</button>
-          <span className={primero < 0 ? 'rojo negrita' : 'verde negrita'}>{primero < 0 ? 'Los montos superan el total' : 'Resta: $ 0'}</span>
+          <span className="negrita">{primero < 0 ? 'Los montos superan el total' : 'Resta: $ 0'}</span>
         </div>
-        {p.error && <div className="error" role="alert">{p.error}</div>}
-        <button className="btn-cobrar" onClick={p.onCobrar} disabled={!valido}>
-          {p.enviando ? 'COBRANDO…' : 'COBRAR'} <kbd>Ctrl ↵</kbd>
-        </button>
       </div>
+
+      {p.bloqueo && (
+        <div className="aviso-regla" role="alert">
+          {p.bloqueo}
+          {p.onResolverBloqueo && <button className="enlace" onClick={p.onResolverBloqueo}>Agregar el seguro</button>}
+        </div>
+      )}
+      {p.error && <div className="error" role="alert">{p.error}</div>}
+      <button className="btn-cobrar" onClick={p.onCobrar} disabled={!valido}>
+        {p.enviando ? 'COBRANDO…' : 'COBRAR'} <kbd>Ctrl ↵</kbd>
+      </button>
     </aside>
   )
 }

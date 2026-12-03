@@ -4,14 +4,24 @@ import { api } from '../api/client'
 import type { Categoria, SocioResumen } from '../api/tipos'
 import { useSesion } from '../auth/AuthContext'
 import { CarnetMini } from '../components/CarnetMini'
-import { LeyendaTemporada } from '../components/Temporada'
+import { LeyendaTemporada, Temporada } from '../components/Temporada'
+import { dinero } from '../utils/formato'
 
-/** Búsqueda de socios con resultados como carnets. En modo "cobro", Enter lleva a cobrar. */
+type Vista = 'carnets' | 'lista'
+const CLAVE_VISTA = 'cef18.vista-socios'
+
+function Estado({ s }: { s: SocioResumen }) {
+  if (!s.activo) return <span className="badge gris">DE BAJA</span>
+  return s.deuda > 0 ? <span className="badge debe">DEBE {dinero(s.deuda)}</span> : <span className="badge ok">AL DÍA</span>
+}
+
+/** Búsqueda de socios. Resultados como carnets o como lista. En modo "cobro", Enter lleva a cobrar. */
 export function Socios({ modo }: { modo: 'socios' | 'cobro' }) {
   const navegar = useNavigate()
   const { puede } = useSesion()
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
+  const [vista, setVista] = useState<Vista>(() => (localStorage.getItem(CLAVE_VISTA) as Vista) || 'carnets')
   const [categorias, setCategorias] = useState<Categoria[]>([])
   const [categoriaId, setCategoriaId] = useState('')
   const [conDeuda, setConDeuda] = useState(false)
@@ -21,10 +31,10 @@ export function Socios({ modo }: { modo: 'socios' | 'cobro' }) {
   const [error, setError] = useState('')
   const [foco, setFoco] = useState(0)
   const input = useRef<HTMLInputElement>(null)
-  const carnets = useRef<(HTMLButtonElement | null)[]>([])
   const cobrador = puede('SECRETARIO', 'ADMIN')
 
   useEffect(() => { api<Categoria[]>('/categorias').then(setCategorias).catch(() => {}) }, [])
+  useEffect(() => { localStorage.setItem(CLAVE_VISTA, vista) }, [vista])
 
   useEffect(() => {
     const enfocar = () => input.current?.focus()
@@ -45,15 +55,16 @@ export function Socios({ modo }: { modo: 'socios' | 'cobro' }) {
     return () => { vigente = false; clearTimeout(id) }
   }, [q, conDeuda, conBajas, categoriaId])
 
-  const elegir = (s: SocioResumen) => {
-    if (modo === 'cobro' || cobrador) navegar(`/cobros/${s.id}`)
-    else navegar(`/socios/${s.id}`)
-  }
+  const elegir = (s: SocioResumen) => navegar(modo === 'cobro' || cobrador ? `/cobros/${s.id}` : `/socios/${s.id}`)
 
+  // En la grilla de carnets ↑↓ saltan una fila (3 columnas); en la lista, de a uno.
+  const salto = vista === 'carnets' ? 3 : 1
   const onTeclaBuscador = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && resultados[foco]) { e.preventDefault(); elegir(resultados[foco]) }
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); setFoco((f) => Math.min(f + (e.key === 'ArrowDown' ? 3 : 1), resultados.length - 1)) }
-    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); setFoco((f) => Math.max(f - (e.key === 'ArrowUp' ? 3 : 1), 0)) }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); setFoco((f) => Math.min(f + salto, resultados.length - 1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setFoco((f) => Math.max(f - salto, 0)) }
+    else if (e.key === 'ArrowRight' && vista === 'carnets') { e.preventDefault(); setFoco((f) => Math.min(f + 1, resultados.length - 1)) }
+    else if (e.key === 'ArrowLeft' && vista === 'carnets') { e.preventDefault(); setFoco((f) => Math.max(f - 1, 0)) }
     else if (e.key === 'Escape') setParams({})
   }
 
@@ -82,19 +93,47 @@ export function Socios({ modo }: { modo: 'socios' | 'cobro' }) {
       </div>
       <div className="fila-entre">
         <LeyendaTemporada />
-        {cobrador && <button className="btn-principal" onClick={() => navegar('/socios/nuevo')}>+ NUEVO SOCIO <kbd>N</kbd></button>}
+        <div className="fila-derecha">
+          <div className="selector-vista" role="group" aria-label="Forma de ver los resultados">
+            <button className={vista === 'carnets' ? 'on' : ''} onClick={() => { setVista('carnets'); input.current?.focus() }} aria-pressed={vista === 'carnets'} title="Ver como carnets">▦ Carnets</button>
+            <button className={vista === 'lista' ? 'on' : ''} onClick={() => { setVista('lista'); input.current?.focus() }} aria-pressed={vista === 'lista'} title="Ver como lista">☰ Lista</button>
+          </div>
+          {cobrador && <button className="btn-principal" onClick={() => navegar('/socios/nuevo')}>+ NUEVO SOCIO <kbd>Alt N</kbd></button>}
+        </div>
       </div>
       {error && <div className="error" role="alert">{error}</div>}
-      <div className="grilla-carnets">
-        {resultados.map((s, i) => (
-          <CarnetMini key={s.id} socio={s} activo={i === foco} accion={accion}
-            ref={(el) => { carnets.current[i] = el }}
-            onElegir={() => elegir(s)} onEditar={() => navegar(`/socios/${s.id}`)} />
-        ))}
-        {!cargando && resultados.length === 0 && (
-          <div className="vacio">No hay socios que coincidan con «{q}».{cobrador && ' Podés registrarlo con la tecla N.'}</div>
-        )}
-      </div>
+
+      {vista === 'carnets' ? (
+        <div className="grilla-carnets">
+          {resultados.map((s, i) => (
+            <CarnetMini key={s.id} socio={s} activo={i === foco} accion={accion}
+              onElegir={() => elegir(s)} onEditar={() => navegar(`/socios/${s.id}`)} />
+          ))}
+        </div>
+      ) : resultados.length > 0 && (
+        <table className="lista-socios">
+          <thead>
+            <tr><th>Nº</th><th>Socio</th><th>DNI</th><th>Categoría</th><th>Arancel</th><th>Cuotas {new Date().getFullYear()}</th><th>Estado</th><th aria-label="Acciones" /></tr>
+          </thead>
+          <tbody>
+            {resultados.map((s, i) => (
+              <tr key={s.id} className={`${i === foco ? 'foco' : ''}${s.activo ? '' : ' baja'}`} onClick={() => elegir(s)} onMouseEnter={() => setFoco(i)}>
+                <td className="numero">{String(s.numero_socio).padStart(4, '0')}</td>
+                <td className="nombre">{s.apellido.toUpperCase()}, {s.nombre}</td>
+                <td>{s.dni}</td>
+                <td>{s.categoria}</td>
+                <td>{s.arancel}</td>
+                <td><Temporada estados={s.temporada} compacta /></td>
+                <td><Estado s={s} /></td>
+                <td><button className="enlace" onClick={(e) => { e.stopPropagation(); navegar(`/socios/${s.id}`) }} title="Ver / editar ficha">✎</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {!cargando && resultados.length === 0 && (
+        <div className="vacio">No hay socios que coincidan con «{q}».{cobrador && ' Podés registrarlo con Alt + N.'}</div>
+      )}
     </section>
   )
 }
