@@ -55,3 +55,7 @@ export interface Comprobante {
   total: number; total_en_letras: string
   estado: 'VIGENTE' | 'ANULADO'; motivo_anulacion: string | null; fecha_anulacion: string | null; anulado_por: string | null
 }
+
+export interface UsuarioAdmin {
+  id: number; username: string; rol: Rol; activo: boolean; dni: string; nombre: string; apellido: string; es_socio: boolean
+}

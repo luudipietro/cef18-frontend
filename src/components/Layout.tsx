@@ -37,6 +37,7 @@ export function Layout() {
       if (d) { e.preventDefault(); navegar(d.ruta) }
       else if (e.code === 'KeyB') { e.preventDefault(); window.dispatchEvent(new Event('cef18:buscar')); if (!pathname.startsWith('/socios') && pathname !== '/cobros') navegar('/socios') }
       else if (e.code === 'KeyN' && puede('SECRETARIO', 'ADMIN')) { e.preventDefault(); navegar('/socios/nuevo') }
+      else if (e.code === 'KeyU' && puede('ADMIN')) { e.preventDefault(); navegar('/usuarios') }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -63,6 +64,11 @@ export function Layout() {
             <div className="usuario-nombre">{usuario && ROLES[usuario.rol]}: {usuario?.nombre_completo}</div>
             <Reloj />
           </div>
+          {puede('ADMIN') && (
+            <Link to="/usuarios" className={`btn-salir${pathname.startsWith('/usuarios') ? ' activo' : ''}`} title="Gestión de usuarios (Alt + U)">
+              ⚙ Usuarios
+            </Link>
+          )}
           <button className="btn-salir" onClick={salir} title="Cerrar sesión">Salir</button>
           <img src={escudo} alt="Escudo CEF 18" className="barra-escudo" />
         </div>

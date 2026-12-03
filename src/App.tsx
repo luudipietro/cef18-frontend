@@ -8,10 +8,16 @@ import { Login } from './views/Login'
 import { Proximamente } from './views/Proximamente'
 import { SocioForm } from './views/SocioForm'
 import { Socios } from './views/Socios'
+import { Usuarios } from './views/Usuarios'
 
 function Protegida({ children }: { children: ReactNode }) {
   const { usuario } = useSesion()
   return usuario ? children : <Navigate to="/login" replace />
+}
+
+function SoloAdmin({ children }: { children: ReactNode }) {
+  const { puede } = useSesion()
+  return puede('ADMIN') ? children : <Navigate to="/socios" replace />
 }
 
 export default function App() {
@@ -29,6 +35,7 @@ export default function App() {
             <Route path="/comprobante/:cobroId" element={<Comprobante />} />
             <Route path="/profes" element={<Proximamente modulo="profes" />} />
             <Route path="/caja" element={<Proximamente modulo="caja" />} />
+            <Route path="/usuarios" element={<SoloAdmin><Usuarios /></SoloAdmin>} />
           </Route>
           <Route path="*" element={<Navigate to="/socios" replace />} />
         </Routes>

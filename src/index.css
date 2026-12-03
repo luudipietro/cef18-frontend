@@ -391,6 +391,30 @@ kbd {
 .ok-grande.rojo { color: var(--rojo); }
 .sugerencia { color: var(--verde); font-size: 12.5px; }
 
+/* ---------- Gestión de usuarios ---------- */
+a.btn-salir { text-decoration: none; }
+.btn-salir.activo { border-color: var(--amarillo); color: var(--azul); background: var(--amarillo); }
+.modal.ancho { width: min(680px, 94vw); }
+.form-modal { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.form-modal .ancho-total { grid-column: 1 / -1; }
+.form-modal .campo, .modal-cuerpo .campo { flex: none; }
+.selector-rol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.selector-rol label {
+  display: flex; flex-direction: column; gap: 4px; border: 1.5px solid var(--gris); border-radius: 10px; padding: 10px 12px;
+  cursor: pointer; color: var(--tinta); background: #fff;
+}
+.selector-rol label.on { border-color: var(--azul); background: #fffbe0; box-shadow: inset 4px 0 0 var(--amarillo); }
+.selector-rol input { position: absolute; opacity: 0; pointer-events: none; }
+.selector-rol strong { color: var(--azul); }
+.selector-rol small { color: var(--suave); font-size: 12px; line-height: 1.3; }
+.rol-punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; vertical-align: 0; }
+.rol-SECRETARIO { background: var(--amarillo); border: 1.5px solid var(--amarillo-borde); }
+.rol-ENCARGADO_PAGOS { background: #9fb0e0; }
+.rol-ADMIN { background: var(--azul); }
+.tabla-usuarios tr { cursor: default; }
+.badge.yo { margin-left: 8px; font-size: 10.5px; padding: 2px 8px; }
+.acciones-fila { white-space: nowrap; display: flex; gap: 10px; }
+
 @media (max-width: 1100px) {
   .cobro { grid-template-columns: 1fr; }
   .recibo { position: static; }

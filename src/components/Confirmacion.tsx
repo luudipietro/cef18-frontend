@@ -9,10 +9,11 @@ interface Props {
   ocupado?: boolean
   enfocarBoton?: boolean   // false si el contenido tiene un campo que debe recibir el foco
   peligro?: boolean
+  ancho?: boolean
 }
 
 /** Diálogo de confirmación: Enter confirma, Esc cancela. */
-export function Confirmacion({ titulo, children, textoConfirmar, onConfirmar, onCancelar, ocupado, enfocarBoton = true, peligro }: Props) {
+export function Confirmacion({ titulo, children, textoConfirmar, onConfirmar, onCancelar, ocupado, enfocarBoton = true, peligro, ancho }: Props) {
   const boton = useRef<HTMLButtonElement>(null)
 
   const cancelar = useRef(onCancelar)
@@ -31,7 +32,7 @@ export function Confirmacion({ titulo, children, textoConfirmar, onConfirmar, on
 
   return (
     <div className="modal-fondo" onClick={onCancelar}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-titulo" onClick={(e) => e.stopPropagation()}>
+      <div className={`modal${ancho ? ' ancho' : ''}`} role="dialog" aria-modal="true" aria-labelledby="modal-titulo" onClick={(e) => e.stopPropagation()}>
         <h2 id="modal-titulo">{titulo}</h2>
         <div className="modal-cuerpo">{children}</div>
         <div className="acciones">
