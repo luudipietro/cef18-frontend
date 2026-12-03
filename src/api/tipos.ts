@@ -20,6 +20,7 @@ export interface Autorizante { id: number; nombre: string }
 export interface SocioResumen {
   id: number; numero_socio: number; dni: string; nombre: string; apellido: string
   categoria: string; arancel: string; activo: boolean; deuda: number; temporada: string
+  seguro_pagadas: number; seguro_cuotas: number
 }
 
 export interface Socio {
@@ -38,8 +39,9 @@ export interface Cargo {
 
 export interface EstadoCuenta {
   socio: Socio; anio: number; temporada: string; deuda: number
+  seguro_pagadas: number; seguro_cuotas: number
   pendientes: Cargo[]; cargos: Cargo[]
-  cobros: { id: number; fecha_hora: string; monto_total: number; usuario: string }[]
+  cobros: { id: number; fecha_hora: string; monto_total: number; conceptos: string; estado: 'VIGENTE' | 'ANULADO'; usuario: string }[]
 }
 
 export interface Comprobante {
@@ -51,4 +53,5 @@ export interface Comprobante {
   }[]
   pagos: { metodo: string; monto: number }[]
   total: number; total_en_letras: string
+  estado: 'VIGENTE' | 'ANULADO'; motivo_anulacion: string | null; fecha_anulacion: string | null; anulado_por: string | null
 }

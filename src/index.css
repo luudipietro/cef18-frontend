@@ -361,6 +361,36 @@ kbd {
   -webkit-text-stroke: 6px var(--azul); paint-order: stroke fill;
 }
 
+/* ---------- Seguro, historial y anulaciones ---------- */
+.badges { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.badge.seguro-sin { background: #fdecea; color: var(--rojo); border: 1.5px solid var(--rojo); }
+.badge.seguro-parcial { background: #fff1e0; color: #a35200; border: 1.5px solid #e08a1e; }
+.carnet-mini.sin-seguro .carnet-mini-cuerpo { border-left-color: var(--rojo); background: #fff8f7; }
+.carnet-mini.sin-seguro .carnet-mini-cuerpo:hover, .carnet-mini.sin-seguro.foco .carnet-mini-cuerpo { border-left-color: var(--rojo); }
+.lista-socios tr.sin-seguro td { background: #fff8f7; }
+.lista-socios tr.sin-seguro td:first-child, .lista-socios tr.sin-seguro.foco td:first-child { border-left-color: var(--rojo); }
+.tabla-historial { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14.5px; color: var(--tinta); }
+.tabla-historial th { text-align: left; color: var(--suave); font-weight: 500; font-size: 12.5px; padding: 6px 8px; border-bottom: 1.5px solid var(--gris); }
+.tabla-historial td { padding: 8px; border-bottom: 1px solid var(--gris); vertical-align: middle; }
+.tabla-historial .importe { font-family: var(--mono); font-weight: 700; color: var(--azul); white-space: nowrap; }
+.tabla-historial tr.anulado td { color: var(--suave); }
+.tabla-historial tr.anulado .importe { text-decoration: line-through; color: var(--suave); }
+.derecha { text-align: right; }
+.generar-cuota { display: flex; gap: 12px; align-items: center; background: #fff; border: 1.5px solid var(--azul); border-radius: 999px; padding: 6px 8px 6px 18px; }
+.generar-cuota label { display: flex; gap: 8px; align-items: center; color: var(--suave); font-size: 14px; }
+.generar-cuota input { border: 1.5px solid var(--gris); border-radius: 8px; padding: 6px 8px; font-size: 15px; }
+.generar-cuota .btn-principal { padding: 8px 16px; }
+.btn-peligro { background: var(--rojo); color: #fff; border: none; border-radius: 9px; padding: 11px 20px; font-family: var(--display); letter-spacing: .04em; font-size: 15px; }
+.btn-peligro:disabled { opacity: .6; }
+.aviso-anulado { max-width: 780px; margin: 0 auto 14px; background: #fdecea; color: var(--rojo); border: 1.5px solid #f3b8b1; border-radius: 9px; padding: 10px 14px; }
+.comprobante { position: relative; }
+.sello-anulado {
+  position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 2;
+  font-family: var(--display); font-size: 120px; color: rgba(17, 17, 17, .12); transform: rotate(-24deg); letter-spacing: .08em;
+}
+.ok-grande.rojo { color: var(--rojo); }
+.sugerencia { color: var(--verde); font-size: 12.5px; }
+
 @media (max-width: 1100px) {
   .cobro { grid-template-columns: 1fr; }
   .recibo { position: static; }

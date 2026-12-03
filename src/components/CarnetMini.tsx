@@ -1,6 +1,6 @@
 import { forwardRef } from 'react'
 import type { SocioResumen } from '../api/tipos'
-import { dinero } from '../utils/formato'
+import { dinero, estadoSeguro } from '../utils/formato'
 import { Temporada } from './Temporada'
 
 interface Props {
@@ -11,12 +11,13 @@ interface Props {
   onEditar?: () => void
 }
 
-/** Resultado de búsqueda con forma de credencial de socio. */
+/** Resultado de búsqueda con forma de credencial de socio (en rojo si no tiene el seguro pago). */
 export const CarnetMini = forwardRef<HTMLButtonElement, Props>(function CarnetMini(
   { socio, activo, accion, onElegir, onEditar }, ref) {
   const debe = socio.deuda > 0
+  const seguro = estadoSeguro(socio.seguro_pagadas, socio.seguro_cuotas)
   return (
-    <div className={`carnet-mini${activo ? ' foco' : ''}${socio.activo ? '' : ' baja'}`}>
+    <div className={`carnet-mini${activo ? ' foco' : ''}${socio.activo ? '' : ' baja'}${seguro?.clase === 'sin' ? ' sin-seguro' : ''}`}>
       <button ref={ref} className="carnet-mini-cuerpo" onClick={onElegir}
         aria-label={`${socio.apellido}, ${socio.nombre}. ${accion}`}>
         <div className="carnet-mini-cabeza">
@@ -31,9 +32,12 @@ export const CarnetMini = forwardRef<HTMLButtonElement, Props>(function CarnetMi
         </div>
         <Temporada estados={socio.temporada} />
         <div className="carnet-mini-pie">
-          {!socio.activo ? <span className="badge gris">DE BAJA</span>
-            : debe ? <span className="badge debe">DEBE {dinero(socio.deuda)}</span>
-              : <span className="badge ok">AL DÍA</span>}
+          <span className="badges">
+            {!socio.activo ? <span className="badge gris">DE BAJA</span>
+              : debe ? <span className="badge debe">DEBE {dinero(socio.deuda)}</span>
+                : <span className="badge ok">AL DÍA</span>}
+            {seguro && <span className={`badge seguro-${seguro.clase}`}>{seguro.texto}</span>}
+          </span>
           {activo && <span className="carnet-accion">{accion} ↵</span>}
         </div>
       </button>

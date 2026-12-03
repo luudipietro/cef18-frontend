@@ -34,3 +34,16 @@ export const hoyISO = () => {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
+
+/** DNI con separador de miles y de millón: 50107919 → 50.107.919 */
+export const dni = (valor: string) => {
+  const d = valor.replace(/\D/g, '')
+  return d.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+}
+
+/** Estado del seguro para mostrar: null si está todo pago. */
+export const estadoSeguro = (pagadas: number, cuotas: number): { texto: string; clase: 'sin' | 'parcial' } | null => {
+  if (cuotas === 0 || pagadas === 0) return { texto: 'SIN SEGURO', clase: 'sin' }
+  if (pagadas < cuotas) return { texto: `SEG ${pagadas}/${cuotas}`, clase: 'parcial' }
+  return null
+}

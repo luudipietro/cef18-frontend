@@ -7,20 +7,27 @@ interface Props {
   onConfirmar: () => void
   onCancelar: () => void
   ocupado?: boolean
+  enfocarBoton?: boolean   // false si el contenido tiene un campo que debe recibir el foco
+  peligro?: boolean
 }
 
 /** Diálogo de confirmación: Enter confirma, Esc cancela. */
-export function Confirmacion({ titulo, children, textoConfirmar, onConfirmar, onCancelar, ocupado }: Props) {
+export function Confirmacion({ titulo, children, textoConfirmar, onConfirmar, onCancelar, ocupado, enfocarBoton = true, peligro }: Props) {
   const boton = useRef<HTMLButtonElement>(null)
 
+  const cancelar = useRef(onCancelar)
+  useEffect(() => { cancelar.current = onCancelar })
+
+  // El foco va al botón solo al abrir el diálogo (no en cada render)
   useEffect(() => {
-    boton.current?.focus()
+    if (enfocarBoton) boton.current?.focus()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); onCancelar() }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); cancelar.current() }
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [onCancelar])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   return (
     <div className="modal-fondo" onClick={onCancelar}>
@@ -29,7 +36,7 @@ export function Confirmacion({ titulo, children, textoConfirmar, onConfirmar, on
         <div className="modal-cuerpo">{children}</div>
         <div className="acciones">
           <button className="btn-secundario" onClick={onCancelar}>Cancelar <kbd>Esc</kbd></button>
-          <button ref={boton} className="btn-principal" onClick={onConfirmar} disabled={ocupado}>{textoConfirmar} <kbd>↵</kbd></button>
+          <button ref={boton} className={peligro ? 'btn-peligro' : 'btn-principal'} onClick={onConfirmar} disabled={ocupado}>{textoConfirmar} <kbd>↵</kbd></button>
         </div>
       </div>
     </div>

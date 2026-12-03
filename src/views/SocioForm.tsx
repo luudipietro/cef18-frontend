@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Arancel, Categoria, Socio } from '../api/tipos'
 import { useSesion } from '../auth/AuthContext'
-import { dinero, fecha, hoyISO } from '../utils/formato'
+import { dinero, dni, fecha, hoyISO } from '../utils/formato'
 
 type Campos = Record<string, string>
 
@@ -50,11 +50,13 @@ export function SocioForm() {
     return () => window.removeEventListener('keydown', onKey)
   }, [navegar])
 
-  // Sugerencia: categoría según el año de nacimiento (se puede cambiar)
+  // La categoría se predetermina según el año de nacimiento; después se puede cambiar a mano
+  const [categoriaSugerida, setCategoriaSugerida] = useState(false)
   const onNacimiento = (v: string) => {
     const anio = Number(v.slice(0, 4))
     const cat = categorias.find((x) => x.anio_referencia === anio)
-    setC((p) => ({ ...p, fecha_nacimiento: v, categoria_id: !edicion && cat && !p.categoria_id ? String(cat.id) : p.categoria_id }))
+    setC((p) => ({ ...p, fecha_nacimiento: v, categoria_id: cat ? String(cat.id) : p.categoria_id }))
+    setCategoriaSugerida(!!cat)
   }
 
   const set = (k: string) => (e: { target: { value: string } }) => setC((p) => ({ ...p, [k]: e.target.value }))
@@ -69,7 +71,7 @@ export function SocioForm() {
       genero: vacioANull(c.genero), telefono: vacioANull(c.telefono), direccion: vacioANull(c.direccion),
       email: vacioANull(c.email), adulto_nombre: vacioANull(c.adulto_nombre),
       adulto_telefono: vacioANull(c.adulto_telefono), categoria_id: Number(c.categoria_id), arancel_id: Number(c.arancel_id),
-      ...(edicion ? {} : { modalidad_seguro: c.modalidad_seguro, fecha_ingreso: c.fecha_ingreso }),
+      modalidad_seguro: c.modalidad_seguro, ...(edicion ? {} : { fecha_ingreso: c.fecha_ingreso }),
     }
     try {
       const s = await api<Socio>(edicion ? `/socios/${id}` : '/socios', { method: edicion ? 'PUT' : 'POST', body })
@@ -110,7 +112,10 @@ export function SocioForm() {
           <legend>Jugador</legend>
           {campo('apellido', 'Apellido', { required: true, autoFocus: !edicion })}
           {campo('nombre', 'Nombre', { required: true })}
-          {campo('dni', 'DNI', { required: true, inputMode: 'numeric', ancho: 'corto' })}
+          <label className="campo corto">DNI
+            <input value={dni(c.dni)} inputMode="numeric" required disabled={!editable} placeholder="00.000.000"
+              onChange={(e) => setC((p) => ({ ...p, dni: e.target.value.replace(/\D/g, '').slice(0, 9) }))} />
+          </label>
           <label className="campo corto">Fecha de nacimiento
             <input type="date" value={c.fecha_nacimiento} onChange={(e) => onNacimiento(e.target.value)} disabled={!editable} />
           </label>
@@ -130,8 +135,8 @@ export function SocioForm() {
         </fieldset>
         <fieldset>
           <legend>Club</legend>
-          <label className="campo">Categoría
-            <select value={c.categoria_id} onChange={set('categoria_id')} required disabled={!editable}>
+          <label className="campo">Categoría{categoriaSugerida && <span className="sugerencia"> · según el año de nacimiento</span>}
+            <select value={c.categoria_id} onChange={(e) => { set('categoria_id')(e); setCategoriaSugerida(false) }} required disabled={!editable}>
               <option value="">Elegir…</option>
               {categorias.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
             </select>
@@ -143,22 +148,22 @@ export function SocioForm() {
             </select>
           </label>
           {!edicion ? (
-            <>
-              <label className="campo corto">Fecha de ingreso
-                <input type="date" value={c.fecha_ingreso} onChange={set('fecha_ingreso')} required />
-              </label>
-              <div className="campo">Seguro
-                <div className="opciones">
-                  <label><input type="radio" checked={c.modalidad_seguro === 'UNICO'} onChange={() => setC((p) => ({ ...p, modalidad_seguro: 'UNICO' }))} /> Pago único</label>
-                  <label><input type="radio" checked={c.modalidad_seguro === 'CUOTAS'} onChange={() => setC((p) => ({ ...p, modalidad_seguro: 'CUOTAS' }))} /> En cuotas</label>
-                </div>
-              </div>
-            </>
-          ) : socio && (
-            <p className="nota">Ingresó el {fecha(socio.fecha_ingreso)} · Seguro: {socio.modalidad_seguro === 'UNICO' ? 'pago único' : 'en cuotas'}</p>
+            <label className="campo corto">Fecha de ingreso
+              <input type="date" value={c.fecha_ingreso} onChange={set('fecha_ingreso')} required />
+            </label>
+          ) : socio && <p className="nota">Ingresó el {fecha(socio.fecha_ingreso)}.</p>}
+          <div className="campo">Seguro
+            <div className="opciones">
+              <label><input type="radio" disabled={!editable} checked={c.modalidad_seguro === 'UNICO'} onChange={() => setC((p) => ({ ...p, modalidad_seguro: 'UNICO' }))} /> Pago único</label>
+              <label><input type="radio" disabled={!editable} checked={c.modalidad_seguro === 'CUOTAS'} onChange={() => setC((p) => ({ ...p, modalidad_seguro: 'CUOTAS' }))} /> En cuotas</label>
+            </div>
+          </div>
+          {edicion && socio && c.modalidad_seguro !== socio.modalidad_seguro && (
+            <p className="nota">Al guardar se reemplazan los cargos del seguro por los de la nueva modalidad. Solo es posible si el
+              seguro todavía no tiene pagos (si se cobró por error, primero anulá el cobro).</p>
           )}
         </fieldset>
-        {!edicion && <p className="nota">Al confirmar el alta se generan automáticamente el seguro y la cuota del mes de ingreso.</p>}
+        {!edicion && <p className="nota">Al confirmar el alta se generan automáticamente el seguro y las cuotas desde el mes de ingreso hasta el mes actual.</p>}
         {error && <div className="error" role="alert">{error}</div>}
         <div className="acciones">
           <button type="button" className="btn-secundario" onClick={() => navegar(-1)}>Volver <kbd>Esc</kbd></button>

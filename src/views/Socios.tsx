@@ -4,15 +4,54 @@ import { api } from '../api/client'
 import type { Categoria, SocioResumen } from '../api/tipos'
 import { useSesion } from '../auth/AuthContext'
 import { CarnetMini } from '../components/CarnetMini'
+import { Confirmacion } from '../components/Confirmacion'
 import { LeyendaTemporada, Temporada } from '../components/Temporada'
-import { dinero } from '../utils/formato'
+import { MESES, dinero, dni, estadoSeguro, hoyISO } from '../utils/formato'
 
 type Vista = 'carnets' | 'lista'
+type Orden = 'apellido' | 'categoria' | 'numero'
 const CLAVE_VISTA = 'cef18.vista-socios'
+const CLAVE_ORDEN = 'cef18.orden-socios'
 
 function Estado({ s }: { s: SocioResumen }) {
-  if (!s.activo) return <span className="badge gris">DE BAJA</span>
-  return s.deuda > 0 ? <span className="badge debe">DEBE {dinero(s.deuda)}</span> : <span className="badge ok">AL DÍA</span>
+  const seguro = estadoSeguro(s.seguro_pagadas, s.seguro_cuotas)
+  return (
+    <span className="badges">
+      {!s.activo ? <span className="badge gris">DE BAJA</span>
+        : s.deuda > 0 ? <span className="badge debe">DEBE {dinero(s.deuda)}</span> : <span className="badge ok">AL DÍA</span>}
+      {seguro && <span className={`badge seguro-${seguro.clase}`}>{seguro.texto}</span>}
+    </span>
+  )
+}
+
+/** Administrador: genera las cuotas de un mes para todos los socios activos. */
+function GenerarCuotas({ onCerrar }: { onCerrar: () => void }) {
+  const [periodo, setPeriodo] = useState(() => hoyISO().slice(0, 7))
+  const [resultado, setResultado] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const nombre = `${MESES[Number(periodo.slice(5, 7)) - 1] ?? ''} ${periodo.slice(0, 4)}`
+  const generar = async () => {
+    if (resultado) { onCerrar(); return }
+    setOcupado(true)
+    try {
+      const r = await api<{ generados: number; ya_existentes: number }>('/cargos/generar-mensual', { method: 'POST', body: { periodo } })
+      setResultado(`Cuotas de ${nombre}: se generaron ${r.generados}; ${r.ya_existentes} socios ya la tenían.`)
+    } catch (e) { setResultado((e as Error).message) } finally { setOcupado(false) }
+  }
+  return (
+    <Confirmacion titulo="Generar cuotas del mes" textoConfirmar={resultado ? 'LISTO' : 'GENERAR CUOTAS'} ocupado={ocupado}
+      onConfirmar={generar} onCancelar={onCerrar}>
+      {resultado ? <p>{resultado}</p> : (
+        <>
+          <p>Genera la cuota social del mes elegido a todos los socios activos, según su arancel. A quienes ya la
+            tengan no se les duplica.</p>
+          <label className="campo">Mes
+            <input type="month" value={periodo} onChange={(e) => setPeriodo(e.target.value)} />
+          </label>
+        </>
+      )}
+    </Confirmacion>
+  )
 }
 
 /** Búsqueda de socios. Resultados como carnets o como lista. En modo "cobro", Enter lleva a cobrar. */
@@ -22,6 +61,9 @@ export function Socios({ modo }: { modo: 'socios' | 'cobro' }) {
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
   const [vista, setVista] = useState<Vista>(() => (localStorage.getItem(CLAVE_VISTA) as Vista) || 'carnets')
+  const [orden, setOrden] = useState<Orden>(() => (localStorage.getItem(CLAVE_ORDEN) as Orden) || 'apellido')
+  const [generando, setGenerando] = useState(false)
+  const [recarga, setRecarga] = useState(0)
   const [categorias, setCategorias] = useState<Categoria[]>([])
   const [categoriaId, setCategoriaId] = useState('')
   const [conDeuda, setConDeuda] = useState(false)
@@ -35,6 +77,7 @@ export function Socios({ modo }: { modo: 'socios' | 'cobro' }) {
 
   useEffect(() => { api<Categoria[]>('/categorias').then(setCategorias).catch(() => {}) }, [])
   useEffect(() => { localStorage.setItem(CLAVE_VISTA, vista) }, [vista])
+  useEffect(() => { localStorage.setItem(CLAVE_ORDEN, orden) }, [orden])
 
   useEffect(() => {
     const enfocar = () => input.current?.focus()
@@ -47,13 +90,13 @@ export function Socios({ modo }: { modo: 'socios' | 'cobro' }) {
     let vigente = true
     setCargando(true)
     const id = setTimeout(() => {
-      api<SocioResumen[]>('/socios', { params: { q, con_deuda: conDeuda, activos: !conBajas, categoria_id: categoriaId } })
+      api<SocioResumen[]>('/socios', { params: { q, con_deuda: conDeuda, activos: !conBajas, categoria_id: categoriaId, orden } })
         .then((r) => { if (vigente) { setResultados(r); setFoco(0); setError('') } })
         .catch((e) => vigente && setError(e.message))
         .finally(() => vigente && setCargando(false))
     }, 180)
     return () => { vigente = false; clearTimeout(id) }
-  }, [q, conDeuda, conBajas, categoriaId])
+  }, [q, conDeuda, conBajas, categoriaId, orden, recarga])
 
   const elegir = (s: SocioResumen) => navegar(modo === 'cobro' || cobrador ? `/cobros/${s.id}` : `/socios/${s.id}`)
 
@@ -90,6 +133,11 @@ export function Socios({ modo }: { modo: 'socios' | 'cobro' }) {
         </select>
         <button className={`chip${conDeuda ? ' on' : ''}`} onClick={() => setConDeuda(!conDeuda)} aria-pressed={conDeuda}>Con deuda</button>
         <button className={`chip${conBajas ? ' on' : ''}`} onClick={() => setConBajas(!conBajas)} aria-pressed={conBajas}>Incluir bajas</button>
+        <select className="chip" value={orden} onChange={(e) => setOrden(e.target.value as Orden)} aria-label="Ordenar por">
+          <option value="apellido">Ordenar por apellido</option>
+          <option value="categoria">Ordenar por categoría</option>
+          <option value="numero">Ordenar por Nº de socio</option>
+        </select>
       </div>
       <div className="fila-entre">
         <LeyendaTemporada />
@@ -98,6 +146,7 @@ export function Socios({ modo }: { modo: 'socios' | 'cobro' }) {
             <button className={vista === 'carnets' ? 'on' : ''} onClick={() => { setVista('carnets'); input.current?.focus() }} aria-pressed={vista === 'carnets'} title="Ver como carnets">▦ Carnets</button>
             <button className={vista === 'lista' ? 'on' : ''} onClick={() => { setVista('lista'); input.current?.focus() }} aria-pressed={vista === 'lista'} title="Ver como lista">☰ Lista</button>
           </div>
+          {puede('ADMIN') && <button className="btn-secundario" onClick={() => setGenerando(true)}>Generar cuotas del mes</button>}
           {cobrador && <button className="btn-principal" onClick={() => navegar('/socios/nuevo')}>+ NUEVO SOCIO <kbd>Alt N</kbd></button>}
         </div>
       </div>
@@ -117,10 +166,11 @@ export function Socios({ modo }: { modo: 'socios' | 'cobro' }) {
           </thead>
           <tbody>
             {resultados.map((s, i) => (
-              <tr key={s.id} className={`${i === foco ? 'foco' : ''}${s.activo ? '' : ' baja'}`} onClick={() => elegir(s)} onMouseEnter={() => setFoco(i)}>
+              <tr key={s.id} className={`${i === foco ? 'foco' : ''}${s.activo ? '' : ' baja'}${estadoSeguro(s.seguro_pagadas, s.seguro_cuotas)?.clase === 'sin' ? ' sin-seguro' : ''}`}
+                onClick={() => elegir(s)} onMouseEnter={() => setFoco(i)}>
                 <td className="numero">{String(s.numero_socio).padStart(4, '0')}</td>
                 <td className="nombre">{s.apellido.toUpperCase()}, {s.nombre}</td>
-                <td>{s.dni}</td>
+                <td>{dni(s.dni)}</td>
                 <td>{s.categoria}</td>
                 <td>{s.arancel}</td>
                 <td><Temporada estados={s.temporada} compacta /></td>
@@ -131,6 +181,7 @@ export function Socios({ modo }: { modo: 'socios' | 'cobro' }) {
           </tbody>
         </table>
       )}
+      {generando && <GenerarCuotas onCerrar={() => { setGenerando(false); setRecarga((r) => r + 1) }} />}
       {!cargando && resultados.length === 0 && (
         <div className="vacio">No hay socios que coincidan con «{q}».{cobrador && ' Podés registrarlo con Alt + N.'}</div>
       )}

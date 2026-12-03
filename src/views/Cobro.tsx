@@ -3,13 +3,15 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Autorizante, Cargo, Comprobante, EstadoCuenta, MetodoPago } from '../api/tipos'
 import { useSesion } from '../auth/AuthContext'
+import { AnularCobro } from '../components/AnularCobro'
 import { Confirmacion } from '../components/Confirmacion'
 import { Recibo, calcularTotales, montosDePago, type Descuento, type Pago } from '../components/Recibo'
 import { LeyendaTemporada, Temporada } from '../components/Temporada'
-import { centavos, dinero, escribiendo, fechaHora, iniciales } from '../utils/formato'
+import { MESES, centavos, dinero, dni, escribiendo, estadoSeguro, fechaHora, iniciales } from '../utils/formato'
 
+/** Mes siguiente a la última cuota vigente (las anuladas no cuentan). */
 function siguientePeriodo(cargos: Cargo[]): string {
-  const periodos = cargos.map((c) => c.periodo).filter((x): x is string => !!x).sort()
+  const periodos = cargos.filter((c) => c.estado !== 'ANULADO').map((c) => c.periodo).filter((x): x is string => !!x).sort()
   const ultimo = periodos.at(-1)
   const base = ultimo ? new Date(Number(ultimo.slice(0, 4)), Number(ultimo.slice(5, 7)), 1) : new Date()
   return `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}`
@@ -30,9 +32,11 @@ export function Cobro() {
   const [descuento, setDescuento] = useState<Descuento | null>(null)
   const [pagos, setPagos] = useState<Pago[]>([])
   const [error, setError] = useState('')
-  const [aviso, setAviso] = useState(state?.recienCreado ? 'Socio registrado: se generaron el seguro y la cuota del mes.' : '')
+  const [aviso, setAviso] = useState(state?.recienCreado ? 'Socio registrado: se generaron el seguro y las cuotas desde el mes de ingreso.' : '')
   const [confirmando, setConfirmando] = useState(false)
   const [enviando, setEnviando] = useState(false)
+  const [mesCuota, setMesCuota] = useState<string | null>(null)   // formulario «Generar cuota» abierto
+  const [anulando, setAnulando] = useState<{ id: number; total: number } | null>(null)
   const cobrador = puede('SECRETARIO', 'ADMIN')
 
   const cargar = useCallback(async () => {
@@ -104,7 +108,7 @@ export function Cobro() {
 
   // Atajos: ↑↓ mueven el foco, espacio marca, Ctrl+Enter pide confirmación, Esc vuelve a la búsqueda
   useEffect(() => {
-    if (confirmando) return
+    if (confirmando || anulando) return
     const onKey = (e: KeyboardEvent) => {
       const enCuerpo = (e.target as HTMLElement | null)?.tagName === 'BODY'
       if (e.key === 'Enter' && (e.ctrlKey || enCuerpo)) { e.preventDefault(); pedirConfirmacion(); return }
@@ -116,16 +120,17 @@ export function Cobro() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [pendientes, foco, confirmando, pedirConfirmacion, navegar, cobrador])
+  }, [pendientes, foco, confirmando, anulando, pedirConfirmacion, navegar, cobrador])
 
-  const adelantar = async () => {
-    if (!ec) return
-    const periodo = siguientePeriodo(ec.cargos)
+  /** Genera la cuota de un mes: adelantada o para reponer una cuota anulada. */
+  const generarCuota = async () => {
+    if (!ec || !mesCuota) return
     try {
-      const c = await api<Cargo>('/cargos/cuota-adelantada', { method: 'POST', body: { socio_id: ec.socio.id, periodo } })
+      const c = await api<Cargo>('/cargos/cuota-adelantada', { method: 'POST', body: { socio_id: ec.socio.id, periodo: mesCuota } })
       await cargar()
-      setSeleccion((s) => ({ ...s, [c.id]: String(c.saldo) }))
-      setAviso(`Se generó la ${c.detalle.toLowerCase()} por adelantado.`)
+      setMesCuota(null)
+      if (c.estado === 'PENDIENTE' || c.estado === 'PARCIAL') setSeleccion((s) => ({ ...s, [c.id]: String(c.saldo) }))
+      setAviso(c.estado === 'PAGADO' ? `La ${c.detalle.toLowerCase()} ya estaba paga.` : `Se generó la ${c.detalle.toLowerCase()}.`)
     } catch (e) { setError((e as Error).message) }
   }
 
@@ -141,6 +146,7 @@ export function Cobro() {
 
   if (!ec) return <section className="pagina">{error ? <div className="error">{error}</div> : <p className="vacio">Cargando…</p>}</section>
   const s = ec.socio
+  const seguro = estadoSeguro(ec.seguro_pagadas, ec.seguro_cuotas)
   const nombreMetodo = (id: string) => metodos.find((m) => String(m.id) === id)?.nombre ?? ''
 
   return (
@@ -155,7 +161,7 @@ export function Cobro() {
             <div className="avatar">{iniciales(s.nombre, s.apellido)}</div>
             <div className="carnet-grande-datos">
               <h2>{s.apellido.toUpperCase()}, {s.nombre}</h2>
-              <p>DNI {s.dni} · {s.categoria.nombre} · Arancel {s.arancel.nombre}</p>
+              <p>DNI {dni(s.dni)} · {s.categoria.nombre} · Arancel {s.arancel.nombre} · Seguro {s.modalidad_seguro === 'UNICO' ? 'pago único' : 'en cuotas'}</p>
               <p>{s.adulto_nombre ? `Adulto: ${s.adulto_nombre}` : 'Sin adulto responsable cargado'}{s.adulto_telefono ? ` · ${s.adulto_telefono}` : ''}</p>
             </div>
             <button className="carnet-editar fijo" onClick={() => navegar(`/socios/${s.id}`)} title="Ver / editar ficha">✎</button>
@@ -163,7 +169,10 @@ export function Cobro() {
           <div className="carnet-grande-temporada">
             <div className="fila-entre">
               <span className="etiqueta-display">TEMPORADA {ec.anio}</span>
-              {!s.activo && <span className="badge gris">DE BAJA</span>}
+              <span className="badges">
+                {seguro && <span className={`badge seguro-${seguro.clase}`}>{seguro.texto}</span>}
+                {!s.activo && <span className="badge gris">DE BAJA</span>}
+              </span>
             </div>
             <Temporada estados={ec.temporada} grande />
             <LeyendaTemporada />
@@ -199,18 +208,43 @@ export function Cobro() {
         </ul>
         {cobrador && (
           <div className="botonera">
-            <button className="btn-pildora" onClick={adelantar}>+ Adelantar cuota</button>
+            {mesCuota === null ? (
+              <button className="btn-pildora" onClick={() => setMesCuota(siguientePeriodo(ec.cargos))}
+                title="Cuota adelantada o para reponer una cuota anulada">+ Generar cuota</button>
+            ) : (
+              <div className="generar-cuota">
+                <label>Cuota de
+                  <input type="month" value={mesCuota} autoFocus onChange={(e) => setMesCuota(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === 'Enter') generarCuota(); if (e.key === 'Escape') setMesCuota(null) }} />
+                </label>
+                <span className="suave">{MESES[Number(mesCuota.slice(5, 7)) - 1]} {mesCuota.slice(0, 4)}</span>
+                <button className="btn-principal" onClick={generarCuota}>GENERAR</button>
+                <button className="enlace" onClick={() => setMesCuota(null)}>Cancelar</button>
+              </div>
+            )}
           </div>
         )}
         {ec.cobros.length > 0 && (
           <details className="historial">
             <summary>Últimos cobros ({ec.cobros.length})</summary>
-            <ul>
-              {ec.cobros.map((c) => (
-                <li key={c.id}><button className="enlace" onClick={() => navegar(`/comprobante/${c.id}`)}>Nº {String(c.id).padStart(8, '0')}</button>
-                  <span>{fechaHora(c.fecha_hora)}</span><span>{c.usuario}</span><strong>{dinero(c.monto_total)}</strong></li>
-              ))}
-            </ul>
+            <table className="tabla-historial">
+              <thead>
+                <tr><th>Comprobante</th><th>Fecha y hora</th><th>Concepto</th><th className="derecha">Importe</th><th>Estado</th><th aria-label="Acciones" /></tr>
+              </thead>
+              <tbody>
+                {ec.cobros.map((c) => (
+                  <tr key={c.id} className={c.estado === 'ANULADO' ? 'anulado' : ''}>
+                    <td><button className="enlace" onClick={() => navegar(`/comprobante/${c.id}`)}>Nº {String(c.id).padStart(8, '0')}</button></td>
+                    <td>{fechaHora(c.fecha_hora)}</td>
+                    <td title={`Cobró: ${c.usuario}`}>{c.conceptos}</td>
+                    <td className="derecha importe">{dinero(c.monto_total)}</td>
+                    <td>{c.estado === 'ANULADO' ? <span className="badge gris">ANULADO</span> : <span className="badge ok">VIGENTE</span>}</td>
+                    <td>{cobrador && c.estado === 'VIGENTE' &&
+                      <button className="enlace rojo" onClick={() => setAnulando({ id: c.id, total: c.monto_total })}>Anular</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </details>
         )}
       </div>
@@ -224,6 +258,10 @@ export function Cobro() {
         <aside className="recibo"><div className="recibo-papel"><p className="recibo-vacio">Tu rol permite consultar el estado de cuenta, pero no registrar cobros.</p></div></aside>
       )}
 
+      {anulando && (
+        <AnularCobro cobroId={anulando.id} total={anulando.total} onCancelar={() => setAnulando(null)}
+          onListo={() => { setAnulando(null); setSeleccion({}); cargar(); setAviso('Cobro anulado: los cargos volvieron a quedar pendientes.') }} />
+      )}
       {confirmando && (
         <Confirmacion titulo="¿Confirmás el cobro?" textoConfirmar="CONFIRMAR COBRO" ocupado={enviando}
           onConfirmar={cobrar} onCancelar={() => setConfirmando(false)}>
