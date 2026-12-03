@@ -20,7 +20,8 @@ export function setToken(t: string | null) {
 type Params = Record<string, string | number | boolean | undefined | null>
 
 export async function api<T>(ruta: string, opciones: { method?: string; body?: unknown; params?: Params } = {}): Promise<T> {
-  const url = new URL(BASE + ruta)
+  // BASE puede ser absoluta (desarrollo: http://localhost:8000) o relativa (producción: /api)
+  const url = new URL(BASE + ruta, window.location.origin)
   for (const [k, v] of Object.entries(opciones.params ?? {})) {
     if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, String(v))
   }
