@@ -1,0 +1,72 @@
+import { useEffect, useState } from 'react'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import escudo from '../assets/escudo.png'
+import { useSesion } from '../auth/AuthContext'
+import { ROLES, escribiendo } from '../utils/formato'
+
+const DORSALES = [
+  { num: '1', nombre: 'Socios', ruta: '/socios', prefijos: ['/socios'] },
+  { num: '2', nombre: 'Cobros', ruta: '/cobros', prefijos: ['/cobros', '/comprobante'] },
+  { num: '3', nombre: 'Profes', ruta: '/profes', prefijos: ['/profes'] },
+  { num: '4', nombre: 'Caja', ruta: '/caja', prefijos: ['/caja'] },
+]
+
+function Reloj() {
+  const [ahora, setAhora] = useState(() => new Date())
+  useEffect(() => {
+    const id = setInterval(() => setAhora(new Date()), 30_000)
+    return () => clearInterval(id)
+  }, [])
+  const dia = ahora.toLocaleDateString('es-AR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })
+  const hora = ahora.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
+  return <span className="reloj">{dia} · {hora}</span>
+}
+
+/** Barra superior con los módulos como dorsales numerados (sin barra lateral). */
+export function Layout() {
+  const { usuario, salir, puede } = useSesion()
+  const { pathname } = useLocation()
+  const navegar = useNavigate()
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || escribiendo(e)) return
+      const d = DORSALES.find((x) => x.num === e.key)
+      if (d) { e.preventDefault(); navegar(d.ruta) }
+      else if (e.key === '/') { e.preventDefault(); window.dispatchEvent(new Event('cef18:buscar')); if (!pathname.startsWith('/socios') && pathname !== '/cobros') navegar('/socios') }
+      else if ((e.key === 'n' || e.key === 'N') && puede('SECRETARIO', 'ADMIN')) { e.preventDefault(); navegar('/socios/nuevo') }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [navegar, pathname, puede])
+
+  return (
+    <div className="app">
+      <header className="barra">
+        <nav className="dorsales" aria-label="Módulos">
+          {DORSALES.map((d) => {
+            const activo = d.prefijos.some((p) => pathname.startsWith(p))
+            return (
+              <Link key={d.num} to={d.ruta} className={`dorsal${activo ? ' activo' : ''}`} aria-current={activo ? 'page' : undefined}>
+                <span className="dorsal-num">{d.num}</span>
+                <span className="dorsal-nombre">{d.nombre}</span>
+              </Link>
+            )
+          })}
+          <span className="atajos">teclas 1 · 2 · 3 · 4</span>
+        </nav>
+        <div className="barra-usuario">
+          <div>
+            <div className="usuario-nombre">{usuario && ROLES[usuario.rol]}: {usuario?.nombre_completo}</div>
+            <Reloj />
+          </div>
+          <button className="btn-salir" onClick={salir} title="Cerrar sesión">Salir</button>
+          <img src={escudo} alt="Escudo CEF 18" className="barra-escudo" />
+        </div>
+      </header>
+      <main className="contenido">
+        <Outlet />
+      </main>
+    </div>
+  )
+}
