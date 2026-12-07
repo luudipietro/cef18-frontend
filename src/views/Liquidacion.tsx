@@ -1,0 +1,185 @@
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
+import { api } from '../api/client'
+import type { CuotaLiquidada, Liquidacion as TLiquidacion } from '../api/tipos'
+import escudo from '../assets/escudo-negro.png'
+import { Confirmacion } from '../components/Confirmacion'
+import { ESTADO_LIQ, dinero2, escribiendo, fecha, fechaHora, nombrePeriodo } from '../utils/formato'
+
+type Dialogo = 'cerrar' | 'anular' | null
+
+/** Detalle de una liquidación: por categoría y tipo de cuota, imprimible en blanco y negro. */
+export function Liquidacion() {
+  const { id } = useParams()
+  const navegar = useNavigate()
+  const [l, setL] = useState<TLiquidacion | null>(null)
+  const [cuotas, setCuotas] = useState<CuotaLiquidada[] | null>(null)
+  const [dialogo, setDialogo] = useState<Dialogo>(null)
+  const [motivo, setMotivo] = useState('')
+  const [error, setError] = useState('')
+  const [aviso, setAviso] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+
+  useEffect(() => { api<TLiquidacion>(`/liquidaciones/${id}`).then(setL).catch((e) => setError(e.message)) }, [id])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (dialogo || escribiendo(e) || e.ctrlKey || e.altKey) return
+      if (e.key === 'Escape') navegar('/profes')
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [navegar, dialogo])
+
+  const accion = async (ruta: string, mensaje: string, body?: unknown) => {
+    setError('')
+    setOcupado(true)
+    try {
+      const nueva = await api<TLiquidacion>(`/liquidaciones/${id}/${ruta}`, { method: 'POST', body })
+      setL(nueva)
+      setCuotas(null)
+      setAviso(mensaje)
+      setDialogo(null)
+    } catch (e) { setError((e as Error).message); setDialogo(null) } finally { setOcupado(false) }
+  }
+
+  const verCuotas = async () => {
+    if (cuotas) { setCuotas(null); return }
+    try { setCuotas(await api<CuotaLiquidada[]>(`/liquidaciones/${id}/cuotas`)) } catch (e) { setError((e as Error).message) }
+  }
+
+  if (!l) return <section className="pagina">{error ? <div className="error">{error}</div> : <p className="vacio">Cargando…</p>}</section>
+  const borrador = l.estado === 'BORRADOR'
+  const anulada = l.estado === 'ANULADA'
+  const hayDescuentos = l.categorias.some((c) => c.descuento > 0)
+  const bruto = l.categorias.reduce((s, c) => s + c.importe_bruto, 0)
+
+  return (
+    <section className="pagina comprobante-pagina">
+      <div className="acciones no-imprimir">
+        <span className={`titulo-liq${anulada ? ' rojo' : ''}`}>Liquidación {nombrePeriodo(l.periodo)}</span>
+        <button className="btn-secundario" onClick={() => navegar('/profes')}>Volver <kbd>Esc</kbd></button>
+        {l.estado !== 'ANULADA' && <button className="btn-secundario" onClick={verCuotas}>{cuotas ? 'Ocultar cuotas' : 'Ver cuotas'}</button>}
+        {borrador && <button className="btn-secundario" disabled={ocupado} onClick={() => accion('recalcular', 'Borrador recalculado.')}>Recalcular</button>}
+        {!anulada && <button className="btn-secundario peligro" onClick={() => { setMotivo(''); setDialogo('anular') }}>Anular</button>}
+        <button className="btn-secundario" onClick={() => window.print()}>Imprimir <kbd>Ctrl P</kbd></button>
+        {borrador && <button className="btn-principal" onClick={() => setDialogo('cerrar')}>CERRAR LIQUIDACIÓN</button>}
+      </div>
+      {aviso && <div className="aviso no-imprimir" role="status">{aviso} <button className="enlace" onClick={() => setAviso('')}>✕</button></div>}
+      {error && <div className="error no-imprimir" role="alert">{error}</div>}
+      {anulada && (
+        <div className="aviso-anulado no-imprimir">
+          Anulada el {fechaHora(l.fecha_anulacion!)} por {l.anulada_por}. Motivo: {l.motivo_anulacion}. Sus cuotas quedaron
+          libres para la próxima liquidación.
+        </div>
+      )}
+      {l.advertencias.length > 0 && !anulada && (
+        <ul className="advertencias no-imprimir">{l.advertencias.map((a) => <li key={a}>{a}</li>)}</ul>
+      )}
+
+      <article className={`comprobante planilla${anulada ? ' anulado' : ''}`}>
+        {anulada && <div className="sello-anulado" aria-hidden>ANULADA</div>}
+        {borrador && <div className="sello-anulado sello-borrador" aria-hidden>BORRADOR</div>}
+        <header>
+          <img src={escudo} alt="" />
+          <div className="comp-club">
+            <h2>Club Educador de Fútbol 18</h2>
+            <p>Liquidación del pago a profesores</p>
+            <p>Cuotas cobradas del {fecha(l.fecha_desde)} al {fecha(l.fecha_hasta)}</p>
+          </div>
+          <div className="comp-numero">
+            <h1>{nombrePeriodo(l.periodo).toUpperCase()}</h1>
+            <p>{ESTADO_LIQ[l.estado].texto}</p>
+            <p>{l.cantidad_cuotas} cuotas</p>
+          </div>
+        </header>
+
+        {l.categorias.length === 0 && <p className="vacio">No hay cuotas pagadas para liquidar hasta el día de cierre.</p>}
+        {l.categorias.map((c) => (
+          <section key={c.categoria_id} className="planilla-categoria">
+            <div className="planilla-cat-titulo">
+              <h3>{c.categoria}</h3>
+              <span>{c.profesores.length ? `Profesores: ${c.profesores.join(' · ')}` : 'Sin profesor asignado'}</span>
+            </div>
+            <table className="comp-tabla">
+              <thead>
+                <tr><th>Tipo de cuota</th><th>Cuotas</th><th>Monto por cuota</th>
+                  {hayDescuentos && <><th>Bruto</th><th>Descuentos</th></>}<th>Importe</th></tr>
+              </thead>
+              <tbody>
+                {c.lineas.map((x) => (
+                  <tr key={x.arancel_id}>
+                    <td>{x.arancel}</td><td className="mono">{x.cantidad_cuotas}</td>
+                    <td className="mono">{dinero2(x.monto_unitario)}</td>
+                    {hayDescuentos && <><td className="mono">{dinero2(x.importe_bruto)}</td>
+                      <td className="mono">{x.descuento > 0 ? `− ${dinero2(x.descuento)}` : '—'}</td></>}
+                    <td className="mono">{dinero2(x.importe)}</td>
+                  </tr>
+                ))}
+                <tr className="subtotal">
+                  <td>Total {c.categoria}</td><td className="mono">{c.cantidad_cuotas}</td><td />
+                  {hayDescuentos && <><td className="mono">{dinero2(c.importe_bruto)}</td>
+                    <td className="mono">{c.descuento > 0 ? `− ${dinero2(c.descuento)}` : '—'}</td></>}
+                  <td className="mono">{dinero2(c.importe)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+        ))}
+
+        <div className="comp-pie">
+          <div>
+            {hayDescuentos && <p className="suave">Sin descuentos sería $ {dinero2(bruto)}. Cada cuota con descuento se paga
+              en proporción a lo cobrado.</p>}
+            <p className="suave">Generada por {l.generada_por} el {fechaHora(l.fecha_generacion)}</p>
+            {l.cerrada_por && <p className="suave">Cerrada por {l.cerrada_por} el {fechaHora(l.fecha_cierre!)}</p>}
+          </div>
+          <div className="comp-total"><span>TOTAL</span><strong>$ {dinero2(l.total)}</strong></div>
+        </div>
+      </article>
+
+      {cuotas && (
+        <div className="no-imprimir planilla-cuotas">
+          <h2 className="subtitulo">Cuotas incluidas <small>{cuotas.length} · {borrador ? 'las que entran si se cierra hoy' : 'marcadas en esta liquidación'}</small></h2>
+          <table className="tabla-historial">
+            <thead>
+              <tr><th>Socio</th><th>Categoría</th><th>Tipo de cuota</th><th>Mes</th><th className="derecha">Valor</th>
+                <th className="derecha">Cobrado</th><th>Último cobro</th><th className="derecha">Al profesor</th></tr>
+            </thead>
+            <tbody>
+              {cuotas.map((q) => (
+                <tr key={q.cargo_id}>
+                  <td>{q.socio} <span className="suave">· Nº {String(q.numero_socio).padStart(4, '0')}</span></td>
+                  <td>{q.categoria}</td><td>{q.arancel}</td><td>{nombrePeriodo(q.periodo)}</td>
+                  <td className="derecha mono">{dinero2(q.valor)}</td>
+                  <td className={`derecha mono${q.cobrado < q.valor ? ' rojo' : ''}`}>{dinero2(q.cobrado)}</td>
+                  <td>{fecha(q.fecha_ultimo_cobro)}</td>
+                  <td className="derecha importe">{dinero2(q.importe)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {dialogo === 'cerrar' && (
+        <Confirmacion titulo={`¿Cerrar la liquidación de ${nombrePeriodo(l.periodo)}?`} textoConfirmar="CERRAR" ocupado={ocupado}
+          onConfirmar={() => accion('cerrar', 'Liquidación cerrada: sus cuotas no vuelven a liquidarse.')} onCancelar={() => setDialogo(null)}>
+          <p>Se recalcula con los cobros registrados hasta ahora y queda fija. Sus cuotas no entran en otra liquidación y sus
+            cobros ya no se pueden anular (salvo que antes se anule la liquidación).</p>
+          <div className="modal-total"><span>Total a pagar</span><strong>$ {dinero2(l.total)}</strong></div>
+        </Confirmacion>
+      )}
+      {dialogo === 'anular' && (
+        <Confirmacion titulo={`¿Anular la liquidación de ${nombrePeriodo(l.periodo)}?`} textoConfirmar="ANULAR" peligro
+          ocupado={ocupado || motivo.trim().length < 3} enfocarBoton={false}
+          onConfirmar={() => accion('anular', 'Liquidación anulada.', { motivo })} onCancelar={() => setDialogo(null)}>
+          <p>No se borra: queda registrada como anulada. Sus cuotas vuelven a estar pendientes de liquidar.</p>
+          <label className="campo">Motivo
+            <input autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={200} />
+          </label>
+        </Confirmacion>
+      )}
+    </section>
+  )
+}

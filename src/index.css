@@ -429,3 +429,29 @@ a.btn-salir { text-decoration: none; }
   .comprobante { box-shadow: none; border: none; border-top: 8px solid var(--azul); }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* ---------- Módulo 3: pago a profesores ---------- */
+.subnav { display: flex; gap: 8px; }
+.subnav .chip { text-decoration: none; color: var(--azul); font-weight: 600; }
+.subnav .chip.on { color: #fff; }
+.lista-socios .importe-liq { font-family: var(--mono); font-weight: 700; color: var(--azul); }
+.advertencias { max-width: 780px; margin: 0 auto 14px; padding: 10px 14px 10px 32px; background: var(--amarillo-suave);
+  border: 1.5px solid var(--amarillo-borde); color: #5c4b00; border-radius: 9px; }
+.planilla { padding-bottom: 26px; }
+.planilla-categoria { margin-top: 22px; break-inside: avoid; }
+.planilla-cat-titulo { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 6px; }
+.planilla-cat-titulo h3 { font-family: var(--display); color: #111; font-size: 20px; font-weight: 400; }
+.planilla-cat-titulo span { color: #333; font-size: 14px; }
+.comp-tabla tr.subtotal td { font-weight: 700; border-bottom: 1.5px solid #111; }
+.sello-borrador { color: rgba(17, 17, 17, .06); }
+.planilla .comp-total strong { white-space: nowrap; }
+.titulo-liq { font-family: var(--display); font-size: 24px; color: var(--azul); margin-right: auto; }
+.planilla-cuotas { max-width: 1100px; margin: 22px auto 0; }
+.profes-grilla { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 26px; align-items: start; }
+.montos-cuota { background: #fff; border: 1.5px solid var(--gris); border-top: 6px solid var(--amarillo); border-radius: var(--radio); padding: 16px 18px; }
+.montos-cuota p { font-size: 13.5px; margin: 6px 0; }
+.montos-cuota ul { list-style: none; padding: 0; margin: 10px 0; }
+.montos-cuota li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--gris); }
+.montos-cuota strong { font-family: var(--mono); color: var(--azul); }
+.asignar-fila { display: flex; gap: 12px; align-items: end; margin-top: 16px; }
+@media (max-width: 1100px) { .profes-grilla { grid-template-columns: 1fr; } }

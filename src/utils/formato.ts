@@ -47,3 +47,13 @@ export const estadoSeguro = (pagadas: number, cuotas: number): { texto: string; 
   if (pagadas < cuotas) return { texto: `SEG ${pagadas}/${cuotas}`, clase: 'parcial' }
   return null
 }
+
+/** '2026-12' → 'Diciembre 2026' */
+export const nombrePeriodo = (periodo: string) => `${MESES[Number(periodo.slice(5, 7)) - 1]} ${periodo.slice(0, 4)}`
+
+/** Estado de una liquidación: texto y clase del badge. */
+export const ESTADO_LIQ: Record<string, { texto: string; clase: string }> = {
+  BORRADOR: { texto: 'BORRADOR', clase: 'debe' },
+  CERRADA: { texto: 'CERRADA', clase: 'ok' },
+  ANULADA: { texto: 'ANULADA', clase: 'gris' },
+}

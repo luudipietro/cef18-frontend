@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
-import type { Arancel, Categoria, Socio } from '../api/tipos'
+import type { Arancel, Categoria, EstadoCuenta, Socio } from '../api/tipos'
 import { useSesion } from '../auth/AuthContext'
+import { Confirmacion } from '../components/Confirmacion'
 import { dinero, dni, fecha, hoyISO } from '../utils/formato'
 
 type Campos = Record<string, string>
@@ -25,6 +26,8 @@ export function SocioForm() {
   const [aranceles, setAranceles] = useState<Arancel[]>([])
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
+  const [cuotasPendientes, setCuotasPendientes] = useState(0)  // las que se regeneran si cambia el arancel
+  const [confirmarArancel, setConfirmarArancel] = useState(false)
   const editable = puede('SECRETARIO', 'ADMIN')
 
   useEffect(() => {
@@ -41,6 +44,9 @@ export function SocioForm() {
           arancel_id: String(s.arancel.id), modalidad_seguro: s.modalidad_seguro,
         })
       }).catch((e) => setError(e.message))
+      api<EstadoCuenta>(`/socios/${id}/estado-cuenta`)
+        .then((e) => setCuotasPendientes(e.pendientes.filter((x) => x.tipo === 'CUOTA' && x.estado === 'PENDIENTE').length))
+        .catch(() => setCuotasPendientes(0))
     }
   }, [id])
 
@@ -61,8 +67,17 @@ export function SocioForm() {
 
   const set = (k: string) => (e: { target: { value: string } }) => setC((p) => ({ ...p, [k]: e.target.value }))
 
-  const guardar = async (e: FormEvent) => {
+  const cambiaArancel = edicion && !!socio && c.arancel_id !== String(socio.arancel.id)
+  const arancelNuevo = aranceles.find((x) => String(x.id) === c.arancel_id)
+
+  const enviar = (e: FormEvent) => {
     e.preventDefault()
+    if (cambiaArancel && cuotasPendientes > 0) setConfirmarArancel(true)
+    else guardar()
+  }
+
+  const guardar = async () => {
+    setConfirmarArancel(false)
     setError('')
     setGuardando(true)
     const vacioANull = (v: string) => (v.trim() === '' ? null : v.trim())
@@ -107,7 +122,7 @@ export function SocioForm() {
         {socio && <span className="numero-socio">Nº {String(socio.numero_socio).padStart(4, '0')}</span>}
         {socio && !socio.activo && <span className="badge gris">DE BAJA</span>}
       </div>
-      <form className="formulario" onSubmit={guardar}>
+      <form className="formulario" onSubmit={enviar}>
         <fieldset>
           <legend>Jugador</legend>
           {campo('apellido', 'Apellido', { required: true, autoFocus: !edicion })}
@@ -158,6 +173,11 @@ export function SocioForm() {
               <label><input type="radio" disabled={!editable} checked={c.modalidad_seguro === 'CUOTAS'} onChange={() => setC((p) => ({ ...p, modalidad_seguro: 'CUOTAS' }))} /> En cuotas</label>
             </div>
           </div>
+          {cambiaArancel && (
+            <p className="nota">Al guardar, {cuotasPendientes === 0 ? 'no hay cuotas pendientes que cambiar: las próximas se generan'
+              : cuotasPendientes === 1 ? 'la cuota pendiente se anula y se vuelve a generar' : `las ${cuotasPendientes} cuotas pendientes se anulan y se vuelven a generar`} con el arancel nuevo. Las cuotas
+              pagadas o con pagos parciales no cambian.</p>
+          )}
           {edicion && socio && c.modalidad_seguro !== socio.modalidad_seguro && (
             <p className="nota">Al guardar se reemplazan los cargos del seguro por los de la nueva modalidad. Solo es posible si el
               seguro todavía no tiene pagos (si se cobró por error, primero anulá el cobro).</p>
@@ -174,6 +194,15 @@ export function SocioForm() {
           {editable && <button className="btn-principal" disabled={guardando}>{guardando ? 'GUARDANDO…' : edicion ? 'GUARDAR CAMBIOS' : 'DAR DE ALTA ↵'}</button>}
         </div>
       </form>
+      {confirmarArancel && socio && arancelNuevo && (
+        <Confirmacion titulo="¿Cambiar el arancel?" textoConfirmar="GUARDAR CAMBIOS" onConfirmar={guardar}
+          onCancelar={() => setConfirmarArancel(false)} ocupado={guardando}>
+          <p>{socio.arancel.nombre} ({dinero(socio.arancel.monto)}) → <strong>{arancelNuevo.nombre} ({dinero(arancelNuevo.monto)})</strong></p>
+          <p>{cuotasPendientes === 1 ? 'La cuota pendiente se anula' : `Las ${cuotasPendientes} cuotas pendientes se anulan`} y se
+            vuelve{cuotasPendientes === 1 ? '' : 'n'} a generar con el arancel nuevo (motivo: «Cambio de arancel»). Las pagadas y
+            las que tienen pagos parciales no cambian.</p>
+        </Confirmacion>
+      )}
     </section>
   )
 }

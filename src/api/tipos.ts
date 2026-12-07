@@ -9,7 +9,7 @@ export interface Usuario {
 }
 
 export interface Categoria { id: number; nombre: string; anio_referencia: number | null }
-export interface Arancel { id: number; nombre: string; monto: number }
+export interface Arancel { id: number; nombre: string; monto: number; monto_profesor: number }
 export interface MetodoPago { id: number; nombre: string; es_efectivo: boolean }
 export interface Producto {
   id: number; nombre: string; tipo: string; precio_base: number
@@ -34,7 +34,7 @@ export interface Socio {
 export interface Cargo {
   id: number; periodo: string | null; detalle: string; tipo: string; monto_total: number
   monto_aplicado: number; saldo: number; estado: EstadoCargo; fecha_generacion: string
-  motivo_anulacion: string | null
+  motivo_anulacion: string | null; arancel_id: number | null
 }
 
 export interface EstadoCuenta {
@@ -58,4 +58,41 @@ export interface Comprobante {
 
 export interface UsuarioAdmin {
   id: number; username: string; rol: Rol; activo: boolean; dni: string; nombre: string; apellido: string; es_socio: boolean
+}
+
+export interface Asignacion {
+  id: number; categoria_id: number; categoria: string; fecha_desde: string; fecha_hasta: string | null; vigente: boolean
+}
+
+export interface Profesor {
+  id: number; dni: string; nombre: string; apellido: string; telefono: string | null; email: string | null
+  fecha_alta: string; asignaciones: Asignacion[]; categorias_vigentes: string[]
+}
+
+export type EstadoLiquidacion = 'BORRADOR' | 'CERRADA' | 'ANULADA'
+
+export interface LiquidacionResumen {
+  id: number; periodo: string; fecha_desde: string; fecha_hasta: string; estado: EstadoLiquidacion; total: number
+  cantidad_cuotas: number; generada_por: string; fecha_generacion: string; cerrada_por: string | null
+  fecha_cierre: string | null
+}
+
+export interface LineaLiquidacion {
+  arancel_id: number; arancel: string; cantidad_cuotas: number; monto_unitario: number; importe_bruto: number
+  descuento: number; importe: number; total_cobrado: number
+}
+
+export interface CategoriaLiquidacion {
+  categoria_id: number; categoria: string; profesores: string[]; lineas: LineaLiquidacion[]
+  cantidad_cuotas: number; importe_bruto: number; descuento: number; importe: number
+}
+
+export interface Liquidacion extends LiquidacionResumen {
+  categorias: CategoriaLiquidacion[]; advertencias: string[]
+  motivo_anulacion: string | null; anulada_por: string | null; fecha_anulacion: string | null
+}
+
+export interface CuotaLiquidada {
+  cargo_id: number; socio_id: number; numero_socio: number; socio: string; categoria: string; arancel: string
+  periodo: string; valor: number; cobrado: number; fecha_ultimo_cobro: string; importe: number
 }
