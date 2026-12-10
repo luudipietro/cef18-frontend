@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useSesion } from './auth/AuthContext'
 import { Layout } from './components/Layout'
+import { Caja } from './views/Caja'
 import { Cobro } from './views/Cobro'
 import { Cobros } from './views/Cobros'
 import { Comprobante } from './views/Comprobante'
@@ -10,7 +11,6 @@ import { Liquidaciones } from './views/Liquidaciones'
 import { Login } from './views/Login'
 import { Montos } from './views/Montos'
 import { Profesores } from './views/Profesores'
-import { Proximamente } from './views/Proximamente'
 import { SocioForm } from './views/SocioForm'
 import { Socios } from './views/Socios'
 import { Usuarios } from './views/Usuarios'
@@ -55,7 +55,7 @@ export default function App() {
             <Route path="/profes" element={<SoloPagos><Liquidaciones /></SoloPagos>} />
             <Route path="/profes/liquidaciones/:id" element={<SoloPagos><Liquidacion /></SoloPagos>} />
             <Route path="/profes/profesores" element={<SoloPagos><Profesores /></SoloPagos>} />
-            <Route path="/caja" element={<Proximamente modulo="caja" />} />
+            <Route path="/caja" element={<Caja />} />
             <Route path="/usuarios" element={<SoloAdmin><Usuarios /></SoloAdmin>} />
             <Route path="/montos" element={<SoloAdmin><Montos /></SoloAdmin>} />
           </Route>

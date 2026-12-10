@@ -136,6 +136,29 @@ export function Liquidacion() {
           </div>
           <div className="comp-total"><span>TOTAL</span><strong>$ {dinero2(l.total)}</strong></div>
         </div>
+
+        {l.adelantos.length > 0 && (
+          <section className="planilla-categoria">
+            <div className="planilla-cat-titulo">
+              <h3>Adelantos a descontar</h3>
+              <span>{l.estado === 'CERRADA' ? 'Descontados en esta liquidación' : 'Entregados por caja hasta el día de cierre'}</span>
+            </div>
+            <table className="comp-tabla">
+              <thead><tr><th>Fecha</th><th>Profesor</th><th>Detalle</th><th>Importe</th></tr></thead>
+              <tbody>
+                {l.adelantos.map((a) => (
+                  <tr key={a.id}><td>{fecha(a.fecha_hora)}</td><td>{a.profesor}</td><td>{a.detalle ?? ''}</td>
+                    <td className="mono">− {dinero2(a.monto)}</td></tr>
+                ))}
+                <tr className="subtotal"><td colSpan={3}>Total de adelantos</td><td className="mono">− {dinero2(l.total_adelantos)}</td></tr>
+              </tbody>
+            </table>
+            <div className="comp-pie">
+              <div />
+              <div className="comp-total"><span>NETO A PAGAR</span><strong>$ {dinero2(l.neto)}</strong></div>
+            </div>
+          </section>
+        )}
       </article>
 
       {cuotas && (
@@ -167,7 +190,11 @@ export function Liquidacion() {
           onConfirmar={() => accion('cerrar', 'Liquidación cerrada: sus cuotas no vuelven a liquidarse.')} onCancelar={() => setDialogo(null)}>
           <p>Se recalcula con los cobros registrados hasta ahora y queda fija. Sus cuotas no entran en otra liquidación y sus
             cobros ya no se pueden anular (salvo que antes se anule la liquidación).</p>
-          <div className="modal-total"><span>Total a pagar</span><strong>$ {dinero2(l.total)}</strong></div>
+          <div className="modal-total"><span>Total</span><strong>$ {dinero2(l.total)}</strong></div>
+          {l.adelantos.length > 0 && <>
+            <p className="suave">Se descuentan {l.adelantos.length} adelanto{l.adelantos.length > 1 ? 's' : ''} por $ {dinero2(l.total_adelantos)}; quedan marcados y ya no se pueden anular en la caja.</p>
+            <div className="modal-total"><span>Neto a pagar</span><strong>$ {dinero2(l.neto)}</strong></div>
+          </>}
         </Confirmacion>
       )}
       {dialogo === 'anular' && (
