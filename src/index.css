@@ -423,9 +423,114 @@ a.btn-salir { text-decoration: none; }
 
 @media print {
   @page { size: A4; margin: 12mm; }
+  /* Ticket: el tamaño lo da la impresora (rollo de 80 mm), sin márgenes; el contenido ocupa 72 mm. */
+  @page ticket { size: auto; margin: 0; }
   body { background: #fff; }
   .barra, .no-imprimir { display: none !important; }
-  .contenido { padding: 0; }
+  .contenido { padding: 0; max-width: none; }
   .comprobante { box-shadow: none; border: none; border-top: 8px solid var(--azul); }
+  .ticket { page: ticket; box-shadow: none; border: none; margin: 0 auto; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* ---------- Módulo 3: pago a profesores ---------- */
+.subnav { display: flex; gap: 8px; }
+.subnav .chip { text-decoration: none; color: var(--azul); font-weight: 600; }
+.subnav .chip.on { color: #fff; }
+.lista-socios .importe-liq { font-family: var(--mono); font-weight: 700; color: var(--azul); }
+.advertencias { max-width: 780px; margin: 0 auto 14px; padding: 10px 14px 10px 32px; background: var(--amarillo-suave);
+  border: 1.5px solid var(--amarillo-borde); color: #5c4b00; border-radius: 9px; }
+.planilla { padding-bottom: 26px; }
+.planilla-categoria { margin-top: 22px; break-inside: avoid; }
+.planilla-cat-titulo { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 6px; }
+.planilla-cat-titulo h3 { font-family: var(--display); color: #111; font-size: 20px; font-weight: 400; }
+.planilla-cat-titulo span { color: #333; font-size: 14px; }
+.comp-tabla tr.subtotal td { font-weight: 700; border-bottom: 1.5px solid #111; }
+.sello-borrador { color: rgba(17, 17, 17, .06); }
+.planilla .comp-total strong { white-space: nowrap; }
+.titulo-liq { font-family: var(--display); font-size: 24px; color: var(--azul); margin-right: auto; }
+.planilla-cuotas { max-width: 1100px; margin: 22px auto 0; }
+.profes-grilla { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 26px; align-items: start; }
+.montos-cuota { background: #fff; border: 1.5px solid var(--gris); border-top: 6px solid var(--amarillo); border-radius: var(--radio); padding: 16px 18px; }
+.montos-cuota p { font-size: 13.5px; margin: 6px 0; }
+.montos-cuota ul { list-style: none; padding: 0; margin: 10px 0; }
+.montos-cuota li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--gris); }
+.montos-cuota strong { font-family: var(--mono); color: var(--azul); }
+.asignar-fila { display: flex; gap: 12px; align-items: end; margin-top: 16px; }
+@media (max-width: 1100px) { .profes-grilla { grid-template-columns: 1fr; } }
+
+/* ---------- Campos de fecha propios (siempre dd/mm/aaaa) ---------- */
+.campo-fecha { position: relative; display: flex; align-items: stretch; min-width: 0; }
+.campo-fecha input[type=text] { flex: 1; min-width: 0; width: 100%; padding-right: 38px; }
+.campo-fecha input[type=date] { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.campo-fecha-boton {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--azul);
+  font-size: 17px; padding: 2px 6px; line-height: 1; cursor: pointer;
+}
+.campo-fecha.invalida input[type=text], .campo-hora.invalida { border-color: var(--rojo) !important; }
+.campo-hora { width: 76px; text-align: center; }
+.campo .campo-hora { width: 100%; }
+.campo-mes { display: inline-flex; gap: 6px; }
+.campo .campo-mes select:first-child { flex: 1; }
+.generar-cuota select { border: 1.5px solid var(--gris); border-radius: 8px; padding: 6px 8px; font-size: 15px; background: #fff; }
+.fila-fecha-hora { display: flex; gap: 12px; align-items: end; }
+.fila-fecha-hora .campo { flex: 1 1 auto; }
+.fila-fecha-hora .campo.corto { flex: 0 0 110px; }
+
+/* ---------- Cobro de otro día ---------- */
+.enlace.chico { font-size: 12.5px; padding: 0; text-decoration: underline; text-underline-offset: 2px; }
+.fecha-otra { color: #111; background: #fff3b0; padding: 0 4px; border-radius: 3px; }
+.panel-fecha { display: flex; flex-direction: column; gap: 8px; background: #f2f2f2; border-radius: 9px; padding: 8px 10px; margin: -4px 0 12px; }
+.panel-fecha label { display: flex; flex-direction: column; font-size: 12px; color: #555; gap: 3px; }
+.panel-fecha input { border: 1px solid #ccc; border-radius: 6px; padding: 5px 7px; background: #fff; font-size: 14px; }
+.panel-fecha .campo-fecha input[type=text] { width: 130px; }
+.historial-fechas { max-width: 780px; margin: 0 auto 14px; background: var(--amarillo-suave); border: 1.5px solid var(--amarillo-borde); color: #5c4b00; border-radius: 9px; padding: 10px 14px; }
+.historial-fechas ul { margin: 6px 0 0; padding-left: 18px; }
+.marca-fecha { color: #a35200; font-weight: 700; }
+
+/* ---------- Historial de cobros (módulo 2) ---------- */
+.filtros-fecha .fila-derecha { flex-wrap: wrap; }
+.filtros-fecha.inactivo .fila-derecha { opacity: .45; }
+.rango { display: flex; align-items: center; gap: 8px; color: var(--suave); font-size: 14px; }
+.rango .campo-fecha input[type=text] { width: 140px; border: 1.5px solid var(--gris); border-radius: 999px; padding: 7px 36px 7px 14px; font-size: 14.5px; background: #fff; }
+.tabla-cobros tr { cursor: pointer; }
+.tabla-cobros td.numero { font-family: var(--mono); font-size: 13.5px; }
+.tabla-cobros tr.anulado .importe-liq { text-decoration: line-through; color: var(--suave); }
+.tabla-cobros tfoot td { background: var(--amarillo-suave); font-weight: 600; color: var(--azul); }
+.tabla-cobros tfoot td:first-child { border-left-color: var(--azul); }
+.tabla-cobros tfoot tr { cursor: default; }
+
+/* ---------- Montos (administrador) ---------- */
+.montos-grilla { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 26px; align-items: start; }
+.montos-grilla .lista-socios tr { cursor: pointer; }
+.montos-grilla .nota { margin-top: 10px; }
+.check-linea { display: flex; gap: 10px; align-items: center; color: var(--tinta); font-size: 15px; }
+.modal .aviso-regla { margin: 12px 0 4px; }
+@media (max-width: 1100px) { .montos-grilla { grid-template-columns: 1fr; } }
+
+/* ---------- Ticket para impresora térmica de 80 mm ---------- */
+.fila-formato { display: flex; gap: 14px; align-items: center; justify-content: center; margin: -6px 0 16px; flex-wrap: wrap; }
+.ticket {
+  width: 72mm; margin: 0 auto; padding: 4mm 2mm 6mm; background: #fff; color: #000; box-shadow: 0 10px 30px rgba(0, 0, 0, .12);
+  font-family: var(--texto); font-weight: 500; font-size: 11.5pt; line-height: 1.3; position: relative;
+}
+.ticket hr { border: none; border-top: 1.5px dashed #000; margin: 2.5mm 0; }
+.ticket-escudo { display: block; height: 22mm; margin: 0 auto 1.5mm; }
+.ticket-club { font-family: var(--display); font-size: 13.5pt; text-align: center; line-height: 1.15; }
+.ticket-titulo { font-family: var(--display); font-size: 20pt; text-align: center; letter-spacing: .06em; }
+.ticket-centro { text-align: center; }
+.ticket-chico { font-size: 9.5pt; text-align: center; }
+.ticket-item .ticket-chico { text-align: left; }
+.ticket-negrita { font-weight: 700; font-size: 12.5pt; }
+.ticket-fila { display: flex; justify-content: space-between; gap: 3mm; }
+.ticket-fila span:last-child { white-space: nowrap; font-weight: 700; }
+.ticket-item { margin-bottom: 1mm; }
+.ticket-total { font-family: var(--display); font-size: 17pt; margin: 1mm 0; }
+.ticket-letras { font-size: 9.5pt; font-style: italic; margin-bottom: 2mm; }
+.ticket-pie { margin-top: 2mm; }
+.ticket-anulado { border: 2px solid #000; text-align: center; font-family: var(--display); font-size: 20pt; letter-spacing: .1em; margin-bottom: 3mm; }
+.lista-socios th.derecha { text-align: right; }
+@media print {
+  .ticket { box-shadow: none; margin: 0 auto; }
+  .comprobante-pagina .fila-formato, .historial-fechas { display: none; }
 }

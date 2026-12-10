@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import type { Categoria, SocioResumen } from '../api/tipos'
 import { useSesion } from '../auth/AuthContext'
 import { CarnetMini } from '../components/CarnetMini'
+import { CampoMes } from '../components/Campos'
 import { Confirmacion } from '../components/Confirmacion'
 import { LeyendaTemporada, Temporada } from '../components/Temporada'
 import { MESES, dinero, dni, estadoSeguro, hoyISO } from '../utils/formato'
@@ -46,7 +47,7 @@ function GenerarCuotas({ onCerrar }: { onCerrar: () => void }) {
           <p>Genera la cuota social del mes elegido a todos los socios activos, según su arancel. A quienes ya la
             tengan no se les duplica.</p>
           <label className="campo">Mes
-            <input type="month" value={periodo} onChange={(e) => setPeriodo(e.target.value)} />
+            <CampoMes value={periodo} onChange={setPeriodo} />
           </label>
         </>
       )}
@@ -54,8 +55,8 @@ function GenerarCuotas({ onCerrar }: { onCerrar: () => void }) {
   )
 }
 
-/** Búsqueda de socios. Resultados como carnets o como lista. En modo "cobro", Enter lleva a cobrar. */
-export function Socios({ modo }: { modo: 'socios' | 'cobro' }) {
+/** Búsqueda de socios. Resultados como carnets o como lista. Quien cobra va directo a cobrarle con Enter. */
+export function Socios() {
   const navegar = useNavigate()
   const { puede } = useSesion()
   const [params, setParams] = useSearchParams()
@@ -98,7 +99,7 @@ export function Socios({ modo }: { modo: 'socios' | 'cobro' }) {
     return () => { vigente = false; clearTimeout(id) }
   }, [q, conDeuda, conBajas, categoriaId, orden, recarga])
 
-  const elegir = (s: SocioResumen) => navegar(modo === 'cobro' || cobrador ? `/cobros/${s.id}` : `/socios/${s.id}`)
+  const elegir = (s: SocioResumen) => navegar(cobrador ? `/cobros/${s.id}` : `/socios/${s.id}`)
 
   // En la grilla de carnets ↑↓ saltan una fila (3 columnas); en la lista, de a uno.
   const salto = vista === 'carnets' ? 3 : 1
@@ -111,12 +112,12 @@ export function Socios({ modo }: { modo: 'socios' | 'cobro' }) {
     else if (e.key === 'Escape') setParams({})
   }
 
-  const accion = modo === 'cobro' || cobrador ? 'Cobrar' : 'Ver ficha'
+  const accion = cobrador ? 'Cobrar' : 'Ver ficha'
 
   return (
     <section className="pagina">
       <div className="titulo-fila">
-        <h1>{modo === 'cobro' ? '¿A quién le cobramos?' : 'Socios'}</h1>
+        <h1>Socios</h1>
         <p className="ayuda">Buscá por apellido o DNI · los resultados aparecen mientras escribís · ↑↓ para moverte, Enter para {accion.toLowerCase()}</p>
       </div>
       <div className="buscador-fila">

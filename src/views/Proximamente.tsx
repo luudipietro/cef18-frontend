@@ -1,5 +1,4 @@
 const MODULOS = {
-  profes: { num: '3', titulo: 'Liquidación a profesores', texto: 'Cálculo mensual de lo que corresponde a cada profesor según lo efectivamente cobrado en su categoría. Se desarrolla en la próxima iteración.' },
   caja: { num: '4', titulo: 'Caja diaria', texto: 'Ingresos y egresos del día, cierre y arqueo. Se desarrolla en una iteración posterior.' },
 }
 
