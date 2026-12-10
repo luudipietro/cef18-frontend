@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
-import type { CategoriaLiquidacion, CuotaLiquidada, Liquidacion as TLiquidacion } from '../api/tipos'
+import type { CuotaLiquidada, Liquidacion as TLiquidacion } from '../api/tipos'
 import escudo from '../assets/escudo-negro.png'
 import { Confirmacion } from '../components/Confirmacion'
 import { ESTADO_LIQ, dinero2, escribiendo, fecha, fechaHora, nombrePeriodo } from '../utils/formato'
@@ -9,7 +9,7 @@ import { ESTADO_LIQ, dinero2, escribiendo, fecha, fechaHora, nombrePeriodo } fro
 type Dialogo = 'cerrar' | 'anular' | null
 
 /** Planilla A4 de una categoría con los socios cuyas cuotas entran en la liquidación (solo al imprimir). */
-function SociosCategoria({ l, c, cuotas }: { l: TLiquidacion; c: CategoriaLiquidacion; cuotas: CuotaLiquidada[] }) {
+function SociosCategoria({ l, c, cuotas }: { l: TLiquidacion; c: { categoria: string; profesores: string[] }; cuotas: CuotaLiquidada[] }) {
   const total = cuotas.reduce((s, q) => s + q.importe, 0)
   return (
     <article className={`comprobante planilla planilla-socios${l.estado === 'ANULADA' ? ' anulado' : ''}`}>
@@ -114,6 +114,13 @@ export function Liquidacion() {
   const anulada = l.estado === 'ANULADA'
   const hayDescuentos = l.categorias.some((c) => c.descuento > 0)
   const bruto = l.categorias.reduce((s, c) => s + c.importe_bruto, 0)
+  // Categorías de la lista de cuotas: las de la planilla y, en un borrador sin recalcular, las que se sumaron después.
+  const catCuotas: { categoria_id: number; categoria: string; profesores: string[] }[] = []
+  for (const q of cuotas ?? []) {
+    if (catCuotas.some((x) => x.categoria_id === q.categoria_id)) continue
+    const c = l.categorias.find((x) => x.categoria_id === q.categoria_id)
+    catCuotas.push({ categoria_id: q.categoria_id, categoria: q.categoria, profesores: c?.profesores ?? [] })
+  }
 
   return (
     <section className={`pagina comprobante-pagina${imprimir !== null ? ' imprimiendo-socios' : ''}`}>
@@ -228,13 +235,18 @@ export function Liquidacion() {
         <div className="no-imprimir planilla-cuotas" ref={refCuotas}>
           <h2 className="subtitulo">Cuotas incluidas <small>{cuotas.length} · {borrador ? 'las que entran si se cierra hoy' : 'marcadas en esta liquidación'}</small></h2>
           {cuotas.length === 0 && <p className="vacio">No hay cuotas en esta liquidación.</p>}
-          {l.categorias.map((c) => {
+          {borrador && Math.abs(cuotas.reduce((t, q) => t + q.importe, 0) - l.total) > 0.005 && (
+            <div className="aviso-regla">Hay cobros registrados después de generar el borrador: la lista ya los incluye,
+              pero la planilla de arriba no. Elegí «Recalcular» para actualizarla.</div>
+          )}
+          {catCuotas.map((c) => {
             const deCat = cuotas.filter((q) => q.categoria_id === c.categoria_id)
             if (!deCat.length) return null
+            const importe = deCat.reduce((t, q) => t + q.importe, 0)
             return (
               <section key={c.categoria_id} className="cuotas-categoria">
                 <div className="cuotas-cat-titulo">
-                  <h3>{c.categoria} <small>{deCat.length} cuota{deCat.length === 1 ? '' : 's'} · $ {dinero2(c.importe)}</small></h3>
+                  <h3>{c.categoria} <small>{deCat.length} cuota{deCat.length === 1 ? '' : 's'} · $ {dinero2(importe)}</small></h3>
                   <button className="btn-secundario" onClick={() => imprimirSocios(c.categoria_id)}>Imprimir / PDF</button>
                 </div>
                 <table className="tabla-historial">
@@ -263,7 +275,7 @@ export function Liquidacion() {
 
       {imprimir !== null && cuotas && (
         <div className="solo-imprimir">
-          {l.categorias.filter((c) => imprimir === 'todas' || c.categoria_id === imprimir).map((c) => (
+          {catCuotas.filter((c) => imprimir === 'todas' || c.categoria_id === imprimir).map((c) => (
             <SociosCategoria key={c.categoria_id} l={l} c={c} cuotas={cuotas.filter((q) => q.categoria_id === c.categoria_id)} />
           ))}
         </div>
