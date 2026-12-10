@@ -111,8 +111,13 @@ export interface CategoriaLiquidacion {
   cantidad_cuotas: number; importe_bruto: number; descuento: number; importe: number
 }
 
+export interface AdelantoLiquidacion {
+  id: number; fecha_hora: string; profesor_id: number; profesor: string; monto: number; detalle: string | null
+}
+
 export interface Liquidacion extends LiquidacionResumen {
   categorias: CategoriaLiquidacion[]; advertencias: string[]
+  adelantos: AdelantoLiquidacion[]; total_adelantos: number; neto: number
   motivo_anulacion: string | null; anulada_por: string | null; fecha_anulacion: string | null
 }
 
@@ -120,3 +125,28 @@ export interface CuotaLiquidada {
   cargo_id: number; socio_id: number; numero_socio: number; socio: string; categoria: string; arancel: string
   periodo: string; valor: number; cobrado: number; fecha_ultimo_cobro: string; importe: number
 }
+
+// ---------------------------------------------------------------- Caja diaria
+export type ConceptoEgreso = 'GASTO' | 'ADELANTO' | 'DEVOLUCION'
+
+export interface MovimientoCaja {
+  tipo: 'COBRO' | 'EGRESO'; id: number; fecha_hora: string; monto: number; concepto: ConceptoEgreso | null
+  descripcion: string; detalle: string | null; estado: string; motivo_anulacion: string | null; usuario: string | null
+  anulable: boolean; descontado: boolean; fecha_registro: string | null
+}
+
+export interface CajaDia {
+  fecha: string; es_hoy: boolean; estado: 'SIN_ABRIR' | 'ABIERTA' | 'CERRADA'
+  fondo_inicial: number; ingresos: number; egresos: number; saldo: number
+  abierta_por: string | null; fecha_apertura: string | null
+  movimientos: MovimientoCaja[]
+  otros_medios: { metodo: string; cantidad: number; total: number }[]
+  dias_sin_cerrar: string[]
+  cierre: {
+    efectivo_contado: number; saldo_esperado: number; diferencia: number; observacion: string | null
+    cerrada_por: string | null; fecha_cierre: string; diferencia_actual: number
+  } | null
+  cambios_posteriores: { fecha_hora: string; usuario: string | null; monto: number; texto: string }[]
+}
+
+export interface Devolucion { id: number; fecha_hora: string; monto: number; detalle: string | null; estado: string; usuario: string | null }

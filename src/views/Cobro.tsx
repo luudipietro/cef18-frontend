@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
-import type { Autorizante, Cargo, Comprobante, EstadoCuenta, MetodoPago } from '../api/tipos'
+import type { Autorizante, CajaDia, Cargo, Comprobante, Devolucion, EstadoCuenta, MetodoPago } from '../api/tipos'
 import { useSesion } from '../auth/AuthContext'
+import { AbrirCaja } from '../components/AbrirCaja'
 import { AnularCobro } from '../components/AnularCobro'
 import { CampoMes } from '../components/Campos'
 import { Confirmacion } from '../components/Confirmacion'
@@ -29,6 +30,10 @@ export function Cobro() {
   const [autorizantes, setAutorizantes] = useState<Autorizante[]>([])
   const [reglaSeguro, setReglaSeguro] = useState(true)
   const [reglaOrden, setReglaOrden] = useState(true)
+  const [reglaCaja, setReglaCaja] = useState(true)
+  const [estadoCaja, setEstadoCaja] = useState<CajaDia['estado'] | null>(null)
+  const [abriendoCaja, setAbriendoCaja] = useState(false)
+  const [devoluciones, setDevoluciones] = useState<Devolucion[]>([])
   const [seleccion, setSeleccion] = useState<Record<number, string>>({}) // cargo_id -> monto a pagar
   const [foco, setFoco] = useState(0)
   const [descuento, setDescuento] = useState<Descuento | null>(null)
@@ -51,10 +56,12 @@ export function Cobro() {
   useEffect(() => {
     cargar()
     api<MetodoPago[]>('/metodos-pago').then((m) => { setMetodos(m); setPagos([{ metodoId: String(m[0]?.id ?? ''), monto: '' }]) })
-    api<{ seguro_antes_que_cuota: boolean; cuotas_en_orden: boolean }>('/configuracion')
-      .then((c) => { setReglaSeguro(c.seguro_antes_que_cuota); setReglaOrden(c.cuotas_en_orden) }).catch(() => {})
+    api<{ seguro_antes_que_cuota: boolean; cuotas_en_orden: boolean; caja_exige_apertura: boolean }>('/configuracion')
+      .then((c) => { setReglaSeguro(c.seguro_antes_que_cuota); setReglaOrden(c.cuotas_en_orden); setReglaCaja(c.caja_exige_apertura) }).catch(() => {})
     if (cobrador) api<Autorizante[]>('/usuarios/autorizantes').then(setAutorizantes).catch(() => {})
-  }, [cargar, cobrador])
+    if (cobrador) api<CajaDia>('/caja').then((c) => setEstadoCaja(c.estado)).catch(() => {})
+    api<Devolucion[]>(`/caja/devoluciones/${socioId}`).then(setDevoluciones).catch(() => {})
+  }, [cargar, cobrador, socioId])
 
   const pendientes = useMemo(() => ec?.pendientes ?? [], [ec])
   const lineas = useMemo(() => pendientes.filter((c) => c.id in seleccion)
@@ -100,8 +107,13 @@ export function Cobro() {
     if (lineas.length > 0 && !bloqueo && !enviando && !problemaFecha(fechaCobro)) setConfirmando(true)
   }, [lineas, bloqueo, enviando, fechaCobro])
 
+  // Caja diaria: el efectivo de hoy entra en la caja de hoy, que tiene que estar abierta
+  const conEfectivo = pagos.some((x, i) => montos[i] > 0 && metodos.find((m) => String(m.id) === x.metodoId)?.es_efectivo)
+  const cajaDeHoy = !fechaCobro && conEfectivo
+
   const cobrar = async () => {
     if (!ec) return
+    if (cajaDeHoy && reglaCaja && estadoCaja === 'SIN_ABRIR') { setConfirmando(false); setAbriendoCaja(true); return }
     const body = {
       socio_id: ec.socio.id,
       lineas: lineas.map((l) => ({
@@ -118,7 +130,8 @@ export function Cobro() {
       const comp = await api<Comprobante>('/cobros', { method: 'POST', body })
       navegar(`/comprobante/${comp.cobro_id}`)
     } catch (e) {
-      setError((e as Error).message)
+      const msg = (e as Error).message
+      if (msg.includes('caja de hoy no está abierta')) { setEstadoCaja('SIN_ABRIR'); setAbriendoCaja(true) } else setError(msg)
       setConfirmando(false)
     } finally {
       setEnviando(false)
@@ -127,7 +140,7 @@ export function Cobro() {
 
   // Atajos: ↑↓ mueven el foco, espacio marca, Ctrl+Enter pide confirmación, Esc vuelve a la búsqueda
   useEffect(() => {
-    if (confirmando || anulando) return
+    if (confirmando || anulando || abriendoCaja) return
     const onKey = (e: KeyboardEvent) => {
       const enCuerpo = (e.target as HTMLElement | null)?.tagName === 'BODY'
       if (e.key === 'Enter' && (e.ctrlKey || enCuerpo)) { e.preventDefault(); pedirConfirmacion(); return }
@@ -139,7 +152,7 @@ export function Cobro() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [pendientes, foco, confirmando, anulando, pedirConfirmacion, navegar, cobrador])
+  }, [pendientes, foco, confirmando, anulando, abriendoCaja, pedirConfirmacion, navegar, cobrador])
 
   /** Genera la cuota de un mes: adelantada o para reponer una cuota anulada. */
   const generarCuota = async () => {
@@ -265,6 +278,23 @@ export function Cobro() {
             </table>
           </details>
         )}
+        {devoluciones.length > 0 && (
+          <details className="historial">
+            <summary>Devoluciones ({devoluciones.length})</summary>
+            <table className="tabla-historial">
+              <thead><tr><th>Fecha y hora</th><th>Motivo</th><th className="derecha">Importe</th><th>Estado</th></tr></thead>
+              <tbody>
+                {devoluciones.map((d) => (
+                  <tr key={d.id} className={d.estado === 'ANULADO' ? 'anulado' : ''}>
+                    <td>{fechaHora(d.fecha_hora)}</td><td title={d.usuario ? `Cargó: ${d.usuario}` : undefined}>{d.detalle}</td>
+                    <td className="derecha importe">{dinero(d.monto)}</td>
+                    <td>{d.estado === 'ANULADO' ? <span className="badge gris">ANULADA</span> : <span className="badge ok">VIGENTE</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        )}
       </div>
 
       {cobrador ? (
@@ -279,6 +309,11 @@ export function Cobro() {
         <aside className="recibo"><div className="recibo-papel"><p className="recibo-vacio">Tu rol permite consultar el estado de cuenta, pero no registrar cobros.</p></div></aside>
       )}
 
+      {abriendoCaja && (
+        <AbrirCaja explicacion="Para cobrar en efectivo, primero abrí la caja de hoy con el fondo con que arranca. Después sigue el cobro."
+          onCancelar={() => setAbriendoCaja(false)}
+          onListo={(c) => { setEstadoCaja(c.estado); setAbriendoCaja(false); setConfirmando(true) }} />
+      )}
       {anulando && (
         <AnularCobro cobroId={anulando.id} total={anulando.total} onCancelar={() => setAnulando(null)}
           onListo={() => { setAnulando(null); setSeleccion({}); cargar(); setAviso('Cobro anulado: los cargos volvieron a quedar pendientes.') }} />
@@ -293,6 +328,8 @@ export function Cobro() {
           </ul>
           <p className="modal-total"><span>Total</span><strong>{dinero(total)}</strong></p>
           <p className="suave">{pagos.map((x, i) => montos[i] > 0 ? `${nombreMetodo(x.metodoId)} ${dinero(montos[i])}` : '').filter(Boolean).join(' · ')}</p>
+          {cajaDeHoy && estadoCaja === 'CERRADA' && <p className="aviso-regla">La caja de hoy ya está cerrada: este cobro en efectivo se suma y cambia su arqueo (queda como cambio posterior al cierre).</p>}
+          {cajaDeHoy && reglaCaja && estadoCaja === 'SIN_ABRIR' && <p className="aviso-regla">La caja de hoy todavía no está abierta: al confirmar se pide el fondo inicial.</p>}
           {fechaCobro && <p className="aviso-regla">Se registra con fecha <strong>{fechaHora(new Date(`${fechaCobro.fecha}T${fechaCobro.hora}`))}</strong> · {fechaCobro.motivo}</p>}
         </Confirmacion>
       )}
