@@ -1,11 +1,23 @@
 import { useEffect, useState } from 'react'
 import logo from '../assets/sintesis-negro.png'
 import type { Autorizante, Cargo, MetodoPago, Socio } from '../api/tipos'
-import { centavos, dinero, dinero2 } from '../utils/formato'
+import { centavos, dinero, dinero2, fechaHora, horaLocal, hoyISO, isoLocal } from '../utils/formato'
+import { CampoFecha, CampoHora } from './Campos'
 
 export interface LineaRecibo { cargo: Cargo; monto: number }
 export interface Descuento { pct: number; motivo: string; autorizadoPor: string }
 export interface Pago { metodoId: string; monto: string }
+/** Cobro de otro día (no se cargó en el momento): fecha AAAA-MM-DD, hora HH:MM y motivo. */
+export interface FechaCobro { fecha: string; hora: string; motivo: string }
+
+/** null si la fecha elegida es válida; si no, qué falta. */
+export function problemaFecha(f: FechaCobro | null): string | null {
+  if (!f) return null
+  if (!f.fecha) return 'Falta la fecha del cobro.'
+  if (f.fecha > hoyISO() || (f.fecha === hoyISO() && f.hora > horaLocal(new Date()))) return 'La fecha del cobro no puede ser futura.'
+  if (f.motivo.trim().length < 3) return 'Indicá por qué el cobro va con otra fecha.'
+  return null
+}
 
 interface Props {
   socio: Socio
@@ -14,10 +26,13 @@ interface Props {
   setDescuento: (d: Descuento | null) => void
   pagos: Pago[]
   setPagos: (p: Pago[]) => void
+  fechaCobro: FechaCobro | null
+  setFechaCobro: (f: FechaCobro | null) => void
   metodos: MetodoPago[]
   autorizantes: Autorizante[]
   bloqueo: string | null          // regla de negocio que impide cobrar (por ejemplo, falta el seguro)
   onResolverBloqueo?: () => void
+  textoResolver?: string
   onCobrar: () => void
   enviando: boolean
   error: string
@@ -45,7 +60,9 @@ export function Recibo(p: Props) {
   const montos = montosDePago(p.pagos, total)
   const primero = montos[0] ?? 0
   const descuentoIncompleto = !!p.descuento && (p.descuento.pct <= 0 || !p.descuento.motivo.trim() || !p.descuento.autorizadoPor)
-  const valido = p.lineas.length > 0 && primero >= 0 && !descuentoIncompleto && !p.bloqueo && !p.enviando
+  const valido = p.lineas.length > 0 && primero >= 0 && !descuentoIncompleto && !p.bloqueo && !p.enviando && !problemaFecha(p.fechaCobro)
+  const f = p.fechaCobro
+  const setF = (cambios: Partial<FechaCobro>) => f && p.setFechaCobro({ ...f, ...cambios })
 
   const setPago = (i: number, campo: keyof Pago, v: string) =>
     p.setPagos(p.pagos.map((x, j) => (j === i ? { ...x, [campo]: v } : x)))
@@ -57,9 +74,23 @@ export function Recibo(p: Props) {
           <img src={logo} alt="" />
           <div>
             <div className="recibo-titulo">CEF 18 · RECIBO</div>
-            <div className="mono suave">Nº se asigna al cobrar · {ahora.toLocaleDateString('es-AR')} {ahora.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</div>
+            <div className="mono suave">Nº se asigna al cobrar · {f && f.fecha ? <strong className="fecha-otra">{fechaHora(new Date(`${f.fecha}T${f.hora}`))}</strong> : fechaHora(ahora)}</div>
+            {!f && <button className="enlace chico" onClick={() => p.setFechaCobro({ fecha: isoLocal(ahora), hora: horaLocal(ahora), motivo: '' })}
+              title="Para registrar un pago de otro día que no se cargó en el momento">cambiar fecha</button>}
           </div>
         </header>
+        {f && (
+          <div className="panel-fecha">
+            <div className="fila-fecha-hora">
+              <label>Fecha<CampoFecha value={f.fecha} onChange={(v) => setF({ fecha: v })} max={hoyISO()} autoFocus /></label>
+              <label>Hora<CampoHora value={f.hora} onChange={(v) => setF({ hora: v })} /></label>
+              <button className="enlace" onClick={() => p.setFechaCobro(null)} title="Volver a la fecha de hoy">✕</button>
+            </div>
+            <label className="flex">Motivo<input value={f.motivo} placeholder="Ej.: pagó el viernes y se carga hoy"
+              onChange={(e) => setF({ motivo: e.target.value })} /></label>
+            {problemaFecha(f) && <div className="suave">{problemaFecha(f)}</div>}
+          </div>
+        )}
         <div className="mono">Socio: {p.socio.apellido.toUpperCase()}, {p.socio.nombre} ({String(p.socio.numero_socio).padStart(4, '0')})</div>
         <hr />
         {p.lineas.length === 0 ? (
@@ -132,7 +163,7 @@ export function Recibo(p: Props) {
       {p.bloqueo && (
         <div className="aviso-regla" role="alert">
           {p.bloqueo}
-          {p.onResolverBloqueo && <button className="enlace" onClick={p.onResolverBloqueo}>Agregar el seguro</button>}
+          {p.onResolverBloqueo && <button className="enlace" onClick={p.onResolverBloqueo}>{p.textoResolver ?? 'Agregar el seguro'}</button>}
         </div>
       )}
       {p.error && <div className="error" role="alert">{p.error}</div>}

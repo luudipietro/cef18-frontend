@@ -54,6 +54,30 @@ export interface Comprobante {
   pagos: { metodo: string; monto: number }[]
   total: number; total_en_letras: string
   estado: 'VIGENTE' | 'ANULADO'; motivo_anulacion: string | null; fecha_anulacion: string | null; anulado_por: string | null
+  cambios_fecha: CambioFecha[]
+}
+
+export interface CambioFecha {
+  fecha_anterior: string; fecha_nueva: string; motivo: string; al_registrar: boolean; usuario: string; fecha_hora: string
+}
+
+export interface CobroResumen {
+  id: number; numero: string; fecha_hora: string; socio_id: number; numero_socio: number; socio: string
+  conceptos: string; metodos: string; monto_total: number; estado: 'VIGENTE' | 'ANULADO'; atendio: string
+  fecha_corregida: boolean
+}
+
+export interface ArancelAdmin {
+  id: number; nombre: string; monto: number; monto_profesor: number; activo: boolean
+  socios_activos: number; cuotas_pendientes: number
+}
+
+export interface Montos {
+  aranceles: ArancelAdmin[]
+  seguro: {
+    id: number; nombre: string; precio_base: number; permite_cuotas: boolean; cantidad_cuotas: number
+    precio_cuota: number | null; cargos_pendientes: number
+  }
 }
 
 export interface UsuarioAdmin {

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { Arancel, Categoria, Profesor } from '../api/tipos'
 import { useSesion } from '../auth/AuthContext'
+import { Link } from 'react-router-dom'
+import { CampoFecha } from '../components/Campos'
 import { Confirmacion } from '../components/Confirmacion'
 import { SubnavProfes } from '../components/SubnavProfes'
 import { dinero, dni, fecha, hoyISO } from '../utils/formato'
@@ -83,7 +85,7 @@ function Categorias({ p, categorias, onCambio, onCerrar }: {
             {categorias.map((x) => <option key={x.id} value={x.id}>{x.nombre}</option>)}
           </select>
         </label>
-        <label className="campo corto">Desde<input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} /></label>
+        <label className="campo corto">Desde<CampoFecha value={desde} onChange={setDesde} /></label>
         <button className="btn-secundario" disabled={!categoria}
           onClick={() => enviar(`/profesores/${p.id}/categorias`, { categoria_id: Number(categoria), fecha_desde: desde })
             .then(() => setCategoria(''))}>+ Asignar</button>
@@ -171,8 +173,9 @@ export function Profesores() {
                 <strong>{dinero(a.monto_profesor)}</strong></li>
             ))}
           </ul>
-          <p className="nota">Por ahora se cambian por SQL (ver guía de despliegue). Un cambio vale para las liquidaciones
-            siguientes: las cerradas conservan el monto con que se calcularon.</p>
+          <p className="nota">Un cambio vale para las liquidaciones que se calculen o recalculen desde ahora: las cerradas
+            conservan el monto con que se calcularon.</p>
+          {puede('ADMIN') && <Link className="enlace" to="/montos">Editar montos →</Link>}
         </aside>
       </div>
 

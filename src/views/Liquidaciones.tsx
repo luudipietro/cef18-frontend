@@ -2,22 +2,31 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Liquidacion, LiquidacionResumen } from '../api/tipos'
+import { CampoFecha, CampoMes } from '../components/Campos'
 import { Confirmacion } from '../components/Confirmacion'
 import { SubnavProfes } from '../components/SubnavProfes'
-import { ESTADO_LIQ, dinero, fecha, hoyISO, nombrePeriodo } from '../utils/formato'
+import { ESTADO_LIQ, dinero, fecha, hoyISO, nombrePeriodo, sumarDias } from '../utils/formato'
 
-function NuevaLiquidacion({ onListo, onCancelar }: { onListo: (l: Liquidacion) => void; onCancelar: () => void }) {
+function NuevaLiquidacion({ lista, onListo, onCancelar }: {
+  lista: LiquidacionResumen[]; onListo: (l: Liquidacion) => void; onCancelar: () => void
+}) {
   const hoy = hoyISO()
+  // «Desde» propuesto: el día siguiente al último cierre (editable).
+  const ultimoCierre = lista.filter((l) => l.estado === 'CERRADA').map((l) => l.fecha_hasta).sort().at(-1)
   const [periodo, setPeriodo] = useState(hoy.slice(0, 7))
+  const [desde, setDesde] = useState(ultimoCierre ? sumarDias(ultimoCierre, 1) : '')
   const [hasta, setHasta] = useState(hoy)
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
 
   const generar = async () => {
     setError('')
+    if (!hasta) { setError('Falta el día de cierre (hasta).'); return }
+    if (desde && desde > hasta) { setError('El «desde» no puede ser posterior al «hasta».'); return }
     setOcupado(true)
     try {
-      onListo(await api<Liquidacion>('/liquidaciones', { method: 'POST', body: { periodo, fecha_hasta: hasta } }))
+      onListo(await api<Liquidacion>('/liquidaciones', {
+        method: 'POST', body: { periodo, fecha_desde: desde || undefined, fecha_hasta: hasta } }))
     } catch (e) { setError((e as Error).message) } finally { setOcupado(false) }
   }
 
@@ -25,14 +34,19 @@ function NuevaLiquidacion({ onListo, onCancelar }: { onListo: (l: Liquidacion) =
     <Confirmacion titulo="Nueva liquidación" textoConfirmar="GENERAR BORRADOR" onConfirmar={generar}
       onCancelar={onCancelar} ocupado={ocupado} enfocarBoton={false}>
       <div className="form-modal">
-        <label className="campo">Mes que se liquida
-          <input type="month" autoFocus value={periodo} onChange={(e) => setPeriodo(e.target.value)} />
+        <label className="campo ancho-total">Mes que se liquida
+          <CampoMes value={periodo} autoFocus onChange={setPeriodo} />
         </label>
-        <label className="campo">Día de cierre
-          <input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
+        <label className="campo">Cuotas cobradas desde
+          <CampoFecha value={desde} onChange={setDesde} max={hasta} />
         </label>
-        <p className="nota ancho-total">Entran las cuotas que quedaron <strong>pagadas</strong> hasta el día de cierre y todavía
-          no se liquidaron. Se genera un borrador: se puede revisar y recalcular antes de cerrarlo.</p>
+        <label className="campo">Hasta (día de cierre)
+          <CampoFecha value={hasta} onChange={setHasta} required />
+        </label>
+        <p className="nota ancho-total">Entran las cuotas que quedaron <strong>pagadas</strong> entre esas dos fechas (inclusive)
+          y todavía no se liquidaron.{ultimoCierre ? <> La última liquidación cerró el {fecha(ultimoCierre)}.</>
+            : <> Si dejás el «desde» vacío, se toma desde el primer cobro sin liquidar.</>} Se genera un borrador: se
+          puede revisar y recalcular antes de cerrarlo.</p>
       </div>
       {error && <div className="error" role="alert">{error}</div>}
     </Confirmacion>
@@ -83,7 +97,7 @@ export function Liquidaciones() {
           </tbody>
         </table>
       )}
-      {nueva && <NuevaLiquidacion onCancelar={() => setNueva(false)}
+      {nueva && <NuevaLiquidacion lista={lista} onCancelar={() => setNueva(false)}
         onListo={(l) => navegar(`/profes/liquidaciones/${l.id}`)} />}
     </section>
   )

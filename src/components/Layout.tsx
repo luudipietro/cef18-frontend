@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import escudo from '../assets/escudo.png'
 import { useSesion } from '../auth/AuthContext'
-import { ROLES } from '../utils/formato'
+import { ROLES, fechaHora } from '../utils/formato'
+
+const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
 
 const DORSALES = [
   { num: '1', nombre: 'Socios', ruta: '/socios', prefijos: ['/socios'] },
@@ -17,9 +19,7 @@ function Reloj() {
     const id = setInterval(() => setAhora(new Date()), 30_000)
     return () => clearInterval(id)
   }, [])
-  const dia = ahora.toLocaleDateString('es-AR', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })
-  const hora = ahora.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
-  return <span className="reloj">{dia} · {hora}</span>
+  return <span className="reloj">{DIAS[ahora.getDay()]} {fechaHora(ahora)}</span>
 }
 
 /** Barra superior con los módulos como dorsales numerados (sin barra lateral). */
@@ -35,9 +35,10 @@ export function Layout() {
       if (!e.altKey || e.ctrlKey || e.metaKey) return
       const d = DORSALES.find((x) => e.code === `Digit${x.num}` || e.code === `Numpad${x.num}`)
       if (d) { e.preventDefault(); navegar(d.ruta) }
-      else if (e.code === 'KeyB') { e.preventDefault(); window.dispatchEvent(new Event('cef18:buscar')); if (!pathname.startsWith('/socios') && pathname !== '/cobros') navegar('/socios') }
+      else if (e.code === 'KeyB') { e.preventDefault(); window.dispatchEvent(new Event('cef18:buscar')); if (pathname !== '/socios' && pathname !== '/cobros') navegar('/socios') }
       else if (e.code === 'KeyN' && puede('SECRETARIO', 'ADMIN')) { e.preventDefault(); navegar('/socios/nuevo') }
       else if (e.code === 'KeyU' && puede('ADMIN')) { e.preventDefault(); navegar('/usuarios') }
+      else if (e.code === 'KeyM' && puede('ADMIN')) { e.preventDefault(); navegar('/montos') }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -64,6 +65,11 @@ export function Layout() {
             <div className="usuario-nombre">{usuario && ROLES[usuario.rol]}: {usuario?.nombre_completo}</div>
             <Reloj />
           </div>
+          {puede('ADMIN') && (
+            <Link to="/montos" className={`btn-salir${pathname.startsWith('/montos') ? ' activo' : ''}`} title="Montos de cuotas, profesores y seguro (Alt + M)">
+              $ Montos
+            </Link>
+          )}
           {puede('ADMIN') && (
             <Link to="/usuarios" className={`btn-salir${pathname.startsWith('/usuarios') ? ' activo' : ''}`} title="Gestión de usuarios (Alt + U)">
               ⚙ Usuarios

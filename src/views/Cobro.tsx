@@ -4,10 +4,11 @@ import { api } from '../api/client'
 import type { Autorizante, Cargo, Comprobante, EstadoCuenta, MetodoPago } from '../api/tipos'
 import { useSesion } from '../auth/AuthContext'
 import { AnularCobro } from '../components/AnularCobro'
+import { CampoMes } from '../components/Campos'
 import { Confirmacion } from '../components/Confirmacion'
-import { Recibo, calcularTotales, montosDePago, type Descuento, type Pago } from '../components/Recibo'
+import { Recibo, calcularTotales, problemaFecha, montosDePago, type Descuento, type FechaCobro, type Pago } from '../components/Recibo'
 import { LeyendaTemporada, Temporada } from '../components/Temporada'
-import { MESES, centavos, dinero, dni, escribiendo, estadoSeguro, fechaHora, iniciales } from '../utils/formato'
+import { centavos, dinero, dni, escribiendo, estadoSeguro, fechaHora, iniciales } from '../utils/formato'
 
 /** Mes siguiente a la última cuota vigente (las anuladas no cuentan). */
 function siguientePeriodo(cargos: Cargo[]): string {
@@ -27,10 +28,12 @@ export function Cobro() {
   const [metodos, setMetodos] = useState<MetodoPago[]>([])
   const [autorizantes, setAutorizantes] = useState<Autorizante[]>([])
   const [reglaSeguro, setReglaSeguro] = useState(true)
+  const [reglaOrden, setReglaOrden] = useState(true)
   const [seleccion, setSeleccion] = useState<Record<number, string>>({}) // cargo_id -> monto a pagar
   const [foco, setFoco] = useState(0)
   const [descuento, setDescuento] = useState<Descuento | null>(null)
   const [pagos, setPagos] = useState<Pago[]>([])
+  const [fechaCobro, setFechaCobro] = useState<FechaCobro | null>(null)
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState(state?.recienCreado ? 'Socio registrado: se generaron el seguro y las cuotas desde el mes de ingreso.' : '')
   const [confirmando, setConfirmando] = useState(false)
@@ -48,7 +51,8 @@ export function Cobro() {
   useEffect(() => {
     cargar()
     api<MetodoPago[]>('/metodos-pago').then((m) => { setMetodos(m); setPagos([{ metodoId: String(m[0]?.id ?? ''), monto: '' }]) })
-    api<{ seguro_antes_que_cuota: boolean }>('/configuracion').then((c) => setReglaSeguro(c.seguro_antes_que_cuota)).catch(() => {})
+    api<{ seguro_antes_que_cuota: boolean; cuotas_en_orden: boolean }>('/configuracion')
+      .then((c) => { setReglaSeguro(c.seguro_antes_que_cuota); setReglaOrden(c.cuotas_en_orden) }).catch(() => {})
     if (cobrador) api<Autorizante[]>('/usuarios/autorizantes').then(setAutorizantes).catch(() => {})
   }, [cargar, cobrador])
 
@@ -60,13 +64,27 @@ export function Cobro() {
   // RN-11: la cuota social requiere el seguro pagado (si va en cuotas, alcanza la primera)
   const primerSeguro = useMemo(() => (ec?.cargos ?? []).filter((c) => c.tipo === 'SEGURO' && c.estado !== 'ANULADO')
     .sort((a, b) => a.id - b.id)[0], [ec])
-  const bloqueo = useMemo(() => {
+  const bloqueoSeguro = useMemo(() => {
     if (!reglaSeguro || !primerSeguro || primerSeguro.estado === 'PAGADO') return null
     if (!lineas.some((l) => l.cargo.tipo === 'CUOTA')) return null
     const incluido = lineas.find((l) => l.cargo.id === primerSeguro.id)
     if (incluido && incluido.monto >= primerSeguro.saldo) return null
     return `Para cobrar la cuota social primero hay que cobrar «${primerSeguro.detalle}» completo.`
   }, [reglaSeguro, primerSeguro, lineas])
+
+  // RN-20: las cuotas se cobran en orden: las de meses anteriores, pagadas, anuladas o completas en este cobro
+  const cuotasAnteriores = useMemo(() => {
+    if (!reglaOrden) return []
+    const cuotas = lineas.filter((l) => l.cargo.tipo === 'CUOTA' && l.cargo.periodo)
+    if (cuotas.length === 0) return []
+    const ultima = cuotas.map((l) => l.cargo.periodo!).sort().at(-1)!
+    return pendientes.filter((c) => c.tipo === 'CUOTA' && c.periodo && c.periodo < ultima)
+      .filter((c) => !lineas.some((l) => l.cargo.id === c.id && l.monto >= c.saldo))
+  }, [reglaOrden, lineas, pendientes])
+  const bloqueoOrden = cuotasAnteriores.length > 0
+    ? `Las cuotas se cobran en orden: antes hay que cobrar completa o anular «${cuotasAnteriores[0].detalle}»${cuotasAnteriores.length > 1 ? ` (y ${cuotasAnteriores.length - 1} más)` : ''}.`
+    : null
+  const bloqueo = bloqueoSeguro ?? bloqueoOrden
 
   const alternar = (c: Cargo) => setSeleccion((s) => {
     const n = { ...s }
@@ -79,8 +97,8 @@ export function Cobro() {
   const montos = montosDePago(pagos, total)
 
   const pedirConfirmacion = useCallback(() => {
-    if (lineas.length > 0 && !bloqueo && !enviando) setConfirmando(true)
-  }, [lineas, bloqueo, enviando])
+    if (lineas.length > 0 && !bloqueo && !enviando && !problemaFecha(fechaCobro)) setConfirmando(true)
+  }, [lineas, bloqueo, enviando, fechaCobro])
 
   const cobrar = async () => {
     if (!ec) return
@@ -92,6 +110,7 @@ export function Cobro() {
         ...(descuento ? { descuento_pct: descuento.pct, motivo_descuento: descuento.motivo, autorizado_por: Number(descuento.autorizadoPor) } : {}),
       })),
       pagos: pagos.map((x, i) => ({ metodo_pago_id: Number(x.metodoId), monto: montos[i] })).filter((x) => x.monto > 0),
+      ...(fechaCobro ? { fecha_hora: `${fechaCobro.fecha}T${fechaCobro.hora}:00`, motivo_fecha: fechaCobro.motivo } : {}),
     }
     setEnviando(true)
     setError('')
@@ -116,7 +135,7 @@ export function Cobro() {
       if (e.key === 'ArrowDown') { e.preventDefault(); setFoco((f) => Math.min(f + 1, pendientes.length - 1)) }
       else if (e.key === 'ArrowUp') { e.preventDefault(); setFoco((f) => Math.max(f - 1, 0)) }
       else if (e.key === ' ' && pendientes[foco] && cobrador) { e.preventDefault(); alternar(pendientes[foco]) }
-      else if (e.key === 'Escape') navegar('/cobros')
+      else if (e.key === 'Escape') navegar('/socios')
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -212,12 +231,11 @@ export function Cobro() {
               <button className="btn-pildora" onClick={() => setMesCuota(siguientePeriodo(ec.cargos))}
                 title="Cuota adelantada o para reponer una cuota anulada">+ Generar cuota</button>
             ) : (
-              <div className="generar-cuota">
+              <div className="generar-cuota"
+                onKeyDown={(e) => { if (e.key === 'Enter') generarCuota(); if (e.key === 'Escape') setMesCuota(null) }}>
                 <label>Cuota de
-                  <input type="month" value={mesCuota} autoFocus onChange={(e) => setMesCuota(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') generarCuota(); if (e.key === 'Escape') setMesCuota(null) }} />
+                  <CampoMes value={mesCuota} autoFocus onChange={setMesCuota} />
                 </label>
-                <span className="suave">{MESES[Number(mesCuota.slice(5, 7)) - 1]} {mesCuota.slice(0, 4)}</span>
                 <button className="btn-principal" onClick={generarCuota}>GENERAR</button>
                 <button className="enlace" onClick={() => setMesCuota(null)}>Cancelar</button>
               </div>
@@ -251,8 +269,11 @@ export function Cobro() {
 
       {cobrador ? (
         <Recibo socio={s} lineas={lineas} descuento={descuento} setDescuento={setDescuento} pagos={pagos} setPagos={setPagos}
+          fechaCobro={fechaCobro} setFechaCobro={setFechaCobro}
           metodos={metodos} autorizantes={autorizantes} bloqueo={bloqueo}
-          onResolverBloqueo={primerSeguro ? () => setSeleccion((x) => ({ ...x, [primerSeguro.id]: String(primerSeguro.saldo) })) : undefined}
+          onResolverBloqueo={bloqueoSeguro ? (primerSeguro ? () => setSeleccion((x) => ({ ...x, [primerSeguro.id]: String(primerSeguro.saldo) })) : undefined)
+            : () => setSeleccion((x) => ({ ...x, ...Object.fromEntries(cuotasAnteriores.map((c) => [c.id, String(c.saldo)])) }))}
+          textoResolver={bloqueoSeguro ? 'Agregar el seguro' : cuotasAnteriores.length > 1 ? 'Agregar las anteriores' : 'Agregar la anterior'}
           onCobrar={pedirConfirmacion} enviando={enviando} error={error} />
       ) : (
         <aside className="recibo"><div className="recibo-papel"><p className="recibo-vacio">Tu rol permite consultar el estado de cuenta, pero no registrar cobros.</p></div></aside>
@@ -272,6 +293,7 @@ export function Cobro() {
           </ul>
           <p className="modal-total"><span>Total</span><strong>{dinero(total)}</strong></p>
           <p className="suave">{pagos.map((x, i) => montos[i] > 0 ? `${nombreMetodo(x.metodoId)} ${dinero(montos[i])}` : '').filter(Boolean).join(' · ')}</p>
+          {fechaCobro && <p className="aviso-regla">Se registra con fecha <strong>{fechaHora(new Date(`${fechaCobro.fecha}T${fechaCobro.hora}`))}</strong> · {fechaCobro.motivo}</p>}
         </Confirmacion>
       )}
     </section>

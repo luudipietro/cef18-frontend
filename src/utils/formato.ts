@@ -4,10 +4,26 @@ const pesos2 = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximu
 export const dinero = (n: number) => `$ ${pesos.format(n)}`
 export const dinero2 = (n: number) => pesos2.format(n)
 
-export const fechaHora = (iso: string) =>
-  new Date(iso).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+const dos = (n: number) => String(n).padStart(2, '0')
 
-export const fecha = (iso: string) => new Date(iso + (iso.length === 10 ? 'T00:00:00' : '')).toLocaleDateString('es-AR')
+/** Fecha local de un Date en formato AAAA-MM-DD (toISOString usaría UTC). */
+export const isoLocal = (d: Date) => `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`
+
+/** Hora local HH:MM (24 hs). */
+export const horaLocal = (d: Date) => `${dos(d.getHours())}:${dos(d.getMinutes())}`
+
+/** Siempre dd/mm/aaaa, sin depender del idioma del navegador. Acepta 'AAAA-MM-DD' o una fecha y hora ISO. */
+export const fecha = (iso: string | Date) => {
+  if (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso)) return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
+  const d = typeof iso === 'string' ? new Date(iso) : iso
+  return `${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()}`
+}
+
+/** dd/mm/aaaa hh:mm (24 hs). */
+export const fechaHora = (iso: string | Date) => {
+  const d = typeof iso === 'string' ? new Date(iso) : iso
+  return `${fecha(d)} ${horaLocal(d)}`
+}
 
 export const iniciales = (nombre: string, apellido: string) =>
   `${nombre.trim()[0] ?? ''}${apellido.trim()[0] ?? ''}`.toUpperCase()
@@ -30,9 +46,13 @@ export const escribiendo = (e: KeyboardEvent) => {
 }
 
 /** Fecha local en formato AAAA-MM-DD (toISOString usaría UTC y en Argentina puede dar el día siguiente). */
-export const hoyISO = () => {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+export const hoyISO = () => isoLocal(new Date())
+
+/** Suma días a una fecha AAAA-MM-DD. */
+export const sumarDias = (iso: string, dias: number) => {
+  const d = new Date(`${iso}T12:00:00`)
+  d.setDate(d.getDate() + dias)
+  return isoLocal(d)
 }
 
 /** DNI con separador de miles y de millón: 50107919 → 50.107.919 */
