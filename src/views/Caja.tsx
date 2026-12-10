@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
-import type { CajaDia, ConceptoEgreso, MovimientoCaja, SocioResumen } from '../api/tipos'
+import type { CajaDia, CobroDelDia, ConceptoEgreso, MovimientoCaja, SocioResumen } from '../api/tipos'
 import escudo from '../assets/escudo-negro.png'
 import { useSesion } from '../auth/AuthContext'
 import { AbrirCaja, aImporte, limpiarImporte } from '../components/AbrirCaja'
@@ -179,8 +179,62 @@ function Arqueo({ c, onCerrar }: { c: CajaDia; onCerrar: (contado: number, obser
   )
 }
 
+type OrdenCobros = 'hora' | 'socio' | 'categoria' | 'concepto'
+const CLAVE_ORDEN = 'cef18.orden-cobros-caja'
+const ORDENES: { valor: OrdenCobros; texto: string }[] = [
+  { valor: 'hora', texto: 'Hora' }, { valor: 'socio', texto: 'Socio (A-Z)' },
+  { valor: 'categoria', texto: 'Categoría' }, { valor: 'concepto', texto: 'Concepto' },
+]
+const comparar = (a: string, b: string) => a.localeCompare(b, 'es', { sensitivity: 'base' })
+
+function ordenarCobros(lista: CobroDelDia[], orden: OrdenCobros): CobroDelDia[] {
+  const porHora = (a: CobroDelDia, b: CobroDelDia) => comparar(a.fecha_hora, b.fecha_hora) || a.cobro_id - b.cobro_id
+  const porSocio = (a: CobroDelDia, b: CobroDelDia) => comparar(a.socio, b.socio) || porHora(a, b)
+  const f = {
+    hora: porHora,
+    socio: porSocio,
+    categoria: (a: CobroDelDia, b: CobroDelDia) => ((a.categoria_orden ?? 9999) - (b.categoria_orden ?? 9999)) || comparar(a.categoria, b.categoria) || porSocio(a, b),
+    concepto: (a: CobroDelDia, b: CobroDelDia) => comparar(a.concepto_orden, b.concepto_orden) || porSocio(a, b),
+  }[orden]
+  return [...lista].sort(f)
+}
+
+/** Todos los cobros del día, un renglón por concepto, con su forma de pago (como la hoja de pagos del Excel). */
+function TablaCobros({ c, orden }: { c: CajaDia; orden: OrdenCobros }) {
+  const filas = ordenarCobros(c.cobros, orden)
+  const vigentes = c.cobros.filter((x) => x.estado === 'VIGENTE')
+  const total = vigentes.reduce((s, x) => s + x.importe, 0)
+  const comprobantes = new Set(vigentes.map((x) => x.cobro_id)).size
+  return (
+    <table className="tabla-historial tabla-cobros-dia">
+      <thead>
+        <tr><th>Hora</th><th>Comprobante</th><th>Socio</th><th>Categoría</th><th>Concepto</th><th>Forma de pago</th>
+          <th className="derecha">Importe</th></tr>
+      </thead>
+      <tbody>
+        {filas.map((x, i) => (
+          <tr key={`${x.cobro_id}-${i}`} className={x.estado === 'ANULADO' ? 'anulado tachado' : ''}>
+            <td className="mono">{horaLocal(new Date(x.fecha_hora))}</td>
+            <td><Link to={`/comprobante/${x.cobro_id}`}>0001-{String(x.cobro_id).padStart(8, '0')}</Link></td>
+            <td>{x.socio}</td><td>{x.categoria}</td><td>{x.concepto}</td>
+            <td>{x.metodos}{x.estado === 'ANULADO' ? ' · ANULADO' : ''}</td>
+            <td className="derecha importe">{dinero2(x.importe)}</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colSpan={6}>Total cobrado · {comprobantes} comprobante{comprobantes === 1 ? '' : 's'}
+            {' '}<span className="suave">(efectivo {dinero(c.ingresos)}{c.otros_medios.map((o) => ` · ${o.metodo.toLowerCase()} ${dinero(o.total)}`).join('')})</span></td>
+          <td className="derecha importe">{dinero2(total)}</td>
+        </tr>
+      </tfoot>
+    </table>
+  )
+}
+
 /** Planilla A4 del cierre (solo se ve al imprimir). */
-function Planilla({ c }: { c: CajaDia }) {
+function Planilla({ c, orden }: { c: CajaDia; orden: OrdenCobros }) {
   return (
     <article className="comprobante planilla planilla-caja solo-imprimir">
       <header>
@@ -222,6 +276,10 @@ function Planilla({ c }: { c: CajaDia }) {
         {c.otros_medios.map((o) => <div key={o.metodo}><span>{o.metodo} (no entra en caja)</span><strong>$ {dinero2(o.total)}</strong></div>)}
       </div>
       {c.cierre?.observacion && <p><strong>Observación:</strong> {c.cierre.observacion}</p>}
+      {c.cobros.length > 0 && <>
+        <h3 className="planilla-subtitulo">Cobros del día</h3>
+        <TablaCobros c={c} orden={orden} />
+      </>}
       {c.cierre && c.cambios_posteriores.length > 0 && (
         <p><strong>Cambios después del cierre</strong> (al cerrar la diferencia era {firmado(c.cierre.diferencia)}): {c.cambios_posteriores.map((x) => x.texto).join(' · ')}</p>
       )}
@@ -246,6 +304,8 @@ export function Caja() {
   const [anulando, setAnulando] = useState<MovimientoCaja | null>(null)
   const [cerrando, setCerrando] = useState<{ contado: number; observacion: string } | null>(null)
   const [ocupado, setOcupado] = useState(false)
+  const [orden, setOrden] = useState<OrdenCobros>(() => (localStorage.getItem(CLAVE_ORDEN) as OrdenCobros) || 'hora')
+  useEffect(() => { localStorage.setItem(CLAVE_ORDEN, orden) }, [orden])
 
   const cargar = useCallback(() => {
     api<CajaDia>('/caja', { params: { fecha: dia } }).then((r) => { setC(r); setError('') }).catch((e) => setError(e.message))
@@ -289,9 +349,9 @@ export function Caja() {
 
       {c.dias_sin_cerrar.length > 0 && (
         <div className="aviso-regla no-imprimir">
-          Quedó sin cerrar la caja del {c.dias_sin_cerrar.map((d, i) => (
+          <span>Quedó sin cerrar la caja del {c.dias_sin_cerrar.map((d, i) => (
             <span key={d}>{i > 0 && ', '}<button className="enlace" onClick={() => irA(d)}>{fecha(d)}</button></span>
-          ))}.
+          ))}.</span>
         </div>
       )}
       {aviso && <div className="aviso no-imprimir" role="status">{aviso} <button className="enlace" onClick={() => setAviso('')}>✕</button></div>}
@@ -392,7 +452,22 @@ export function Caja() {
         </aside>
       </div>
 
-      <Planilla c={c} />
+      <div className="cobros-dia no-imprimir">
+        <div className="cobros-dia-titulo">
+          <h2 className="etiqueta-display">Cobros del día <small>{c.cobros.length} concepto{c.cobros.length === 1 ? '' : 's'}</small></h2>
+          {c.cobros.length > 1 && (
+            <div className="subnav" role="group" aria-label="Ordenar cobros">
+              <span className="suave">Ordenar por</span>
+              {ORDENES.map((o) => (
+                <button key={o.valor} className={`chip${orden === o.valor ? ' on' : ''}`} onClick={() => setOrden(o.valor)}>{o.texto}</button>
+              ))}
+            </div>
+          )}
+        </div>
+        {c.cobros.length ? <TablaCobros c={c} orden={orden} /> : <p className="vacio">No hubo cobros este día.</p>}
+      </div>
+
+      <Planilla c={c} orden={orden} />
 
       {dialogo === 'abrir' && <AbrirCaja onCancelar={() => setDialogo(null)} onListo={listo('Caja abierta.')} />}
       {dialogo === 'egreso' && <NuevoEgreso dia={dia} onCancelar={() => setDialogo(null)} onListo={listo('Egreso registrado.')} />}

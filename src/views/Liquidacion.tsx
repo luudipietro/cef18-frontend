@@ -1,12 +1,50 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api/client'
-import type { CuotaLiquidada, Liquidacion as TLiquidacion } from '../api/tipos'
+import type { CategoriaLiquidacion, CuotaLiquidada, Liquidacion as TLiquidacion } from '../api/tipos'
 import escudo from '../assets/escudo-negro.png'
 import { Confirmacion } from '../components/Confirmacion'
 import { ESTADO_LIQ, dinero2, escribiendo, fecha, fechaHora, nombrePeriodo } from '../utils/formato'
 
 type Dialogo = 'cerrar' | 'anular' | null
+
+/** Planilla A4 de una categoría con los socios cuyas cuotas entran en la liquidación (solo al imprimir). */
+function SociosCategoria({ l, c, cuotas }: { l: TLiquidacion; c: CategoriaLiquidacion; cuotas: CuotaLiquidada[] }) {
+  const total = cuotas.reduce((s, q) => s + q.importe, 0)
+  return (
+    <article className={`comprobante planilla planilla-socios${l.estado === 'ANULADA' ? ' anulado' : ''}`}>
+      {l.estado === 'BORRADOR' && <div className="sello-anulado sello-borrador" aria-hidden>BORRADOR</div>}
+      <header>
+        <img src={escudo} alt="" />
+        <div className="comp-club">
+          <h2>Club Educador de Fútbol 18</h2>
+          <p>Liquidación de {nombrePeriodo(l.periodo)} · {ESTADO_LIQ[l.estado].texto}</p>
+          <p>Cuotas cobradas del {fecha(l.fecha_desde)} al {fecha(l.fecha_hasta)}</p>
+        </div>
+        <div className="comp-numero">
+          <h1>{c.categoria.toUpperCase()}</h1>
+          <p>{cuotas.length} cuota{cuotas.length === 1 ? '' : 's'}</p>
+        </div>
+      </header>
+      <p className="planilla-profes">{c.profesores.length ? `Profesores: ${c.profesores.join(' · ')}` : 'Sin profesor asignado'}</p>
+      <table className="comp-tabla">
+        <thead><tr><th>Socio</th><th>Tipo de cuota</th><th>Mes</th><th>Cobrado</th><th>Pagada el</th><th>Al profesor</th></tr></thead>
+        <tbody>
+          {cuotas.map((q) => (
+            <tr key={q.cargo_id}>
+              <td>{q.socio}</td><td>{q.arancel}</td><td>{nombrePeriodo(q.periodo)}</td>
+              <td className="mono">{dinero2(q.cobrado)}{q.cobrado < q.valor ? ' *' : ''}</td>
+              <td className="mono">{fecha(q.fecha_ultimo_cobro)}</td>
+              <td className="mono">{dinero2(q.importe)}</td>
+            </tr>
+          ))}
+          <tr className="subtotal"><td colSpan={5}>Total {c.categoria}</td><td className="mono">{dinero2(total)}</td></tr>
+        </tbody>
+      </table>
+      {cuotas.some((q) => q.cobrado < q.valor) && <p className="suave">* Cuota cobrada con descuento: al profesor le corresponde en proporción a lo cobrado.</p>}
+    </article>
+  )
+}
 
 /** Detalle de una liquidación: por categoría y tipo de cuota, imprimible en blanco y negro. */
 export function Liquidacion() {
@@ -14,6 +52,9 @@ export function Liquidacion() {
   const navegar = useNavigate()
   const [l, setL] = useState<TLiquidacion | null>(null)
   const [cuotas, setCuotas] = useState<CuotaLiquidada[] | null>(null)
+  const [verLista, setVerLista] = useState(false)
+  const [imprimir, setImprimir] = useState<number | 'todas' | null>(null)
+  const refCuotas = useRef<HTMLDivElement>(null)
   const [dialogo, setDialogo] = useState<Dialogo>(null)
   const [motivo, setMotivo] = useState('')
   const [error, setError] = useState('')
@@ -38,15 +79,35 @@ export function Liquidacion() {
       const nueva = await api<TLiquidacion>(`/liquidaciones/${id}/${ruta}`, { method: 'POST', body })
       setL(nueva)
       setCuotas(null)
+      setVerLista(false)
       setAviso(mensaje)
       setDialogo(null)
     } catch (e) { setError((e as Error).message); setDialogo(null) } finally { setOcupado(false) }
   }
 
-  const verCuotas = async () => {
-    if (cuotas) { setCuotas(null); return }
-    try { setCuotas(await api<CuotaLiquidada[]>(`/liquidaciones/${id}/cuotas`)) } catch (e) { setError((e as Error).message) }
+  const cargarCuotas = async () => {
+    if (cuotas) return true
+    try { setCuotas(await api<CuotaLiquidada[]>(`/liquidaciones/${id}/cuotas`)); return true }
+    catch (e) { setError((e as Error).message); return false }
   }
+  // La lista queda debajo de la planilla: al abrirla se baja hasta ella (antes parecía que el botón no hacía nada).
+  const verCuotas = async () => {
+    if (verLista) { setVerLista(false); return }
+    if (await cargarCuotas()) setVerLista(true)
+  }
+  useEffect(() => {
+    if (verLista && cuotas) refCuotas.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [verLista, cuotas])
+
+  // Imprimir (o guardar como PDF) los socios de una categoría, o de todas, una por hoja.
+  const imprimirSocios = async (cat: number | 'todas') => { if (await cargarCuotas()) setImprimir(cat) }
+  useEffect(() => {
+    if (imprimir === null) return
+    const fin = () => setImprimir(null)
+    window.addEventListener('afterprint', fin)
+    const t = window.setTimeout(() => window.print(), 80)
+    return () => { window.clearTimeout(t); window.removeEventListener('afterprint', fin) }
+  }, [imprimir])
 
   if (!l) return <section className="pagina">{error ? <div className="error">{error}</div> : <p className="vacio">Cargando…</p>}</section>
   const borrador = l.estado === 'BORRADOR'
@@ -55,11 +116,13 @@ export function Liquidacion() {
   const bruto = l.categorias.reduce((s, c) => s + c.importe_bruto, 0)
 
   return (
-    <section className="pagina comprobante-pagina">
+    <section className={`pagina comprobante-pagina${imprimir !== null ? ' imprimiendo-socios' : ''}`}>
       <div className="acciones no-imprimir">
         <span className={`titulo-liq${anulada ? ' rojo' : ''}`}>Liquidación {nombrePeriodo(l.periodo)}</span>
         <button className="btn-secundario" onClick={() => navegar('/profes')}>Volver <kbd>Esc</kbd></button>
-        {l.estado !== 'ANULADA' && <button className="btn-secundario" onClick={verCuotas}>{cuotas ? 'Ocultar cuotas' : 'Ver cuotas'}</button>}
+        {!anulada && <button className="btn-secundario" onClick={verCuotas}>{verLista ? 'Ocultar cuotas' : 'Ver cuotas'}</button>}
+        {!anulada && l.categorias.length > 0 && <button className="btn-secundario" onClick={() => imprimirSocios('todas')}
+          title="Una hoja por categoría con los socios cuyas cuotas entran en la liquidación">Socios por categoría (PDF)</button>}
         {borrador && <button className="btn-secundario" disabled={ocupado} onClick={() => accion('recalcular', 'Borrador recalculado.')}>Recalcular</button>}
         {!anulada && <button className="btn-secundario peligro" onClick={() => { setMotivo(''); setDialogo('anular') }}>Anular</button>}
         <button className="btn-secundario" onClick={() => window.print()}>Imprimir <kbd>Ctrl P</kbd></button>
@@ -161,27 +224,48 @@ export function Liquidacion() {
         )}
       </article>
 
-      {cuotas && (
-        <div className="no-imprimir planilla-cuotas">
+      {verLista && cuotas && (
+        <div className="no-imprimir planilla-cuotas" ref={refCuotas}>
           <h2 className="subtitulo">Cuotas incluidas <small>{cuotas.length} · {borrador ? 'las que entran si se cierra hoy' : 'marcadas en esta liquidación'}</small></h2>
-          <table className="tabla-historial">
-            <thead>
-              <tr><th>Socio</th><th>Categoría</th><th>Tipo de cuota</th><th>Mes</th><th className="derecha">Valor</th>
-                <th className="derecha">Cobrado</th><th>Último cobro</th><th className="derecha">Al profesor</th></tr>
-            </thead>
-            <tbody>
-              {cuotas.map((q) => (
-                <tr key={q.cargo_id}>
-                  <td>{q.socio} <span className="suave">· Nº {String(q.numero_socio).padStart(4, '0')}</span></td>
-                  <td>{q.categoria}</td><td>{q.arancel}</td><td>{nombrePeriodo(q.periodo)}</td>
-                  <td className="derecha mono">{dinero2(q.valor)}</td>
-                  <td className={`derecha mono${q.cobrado < q.valor ? ' rojo' : ''}`}>{dinero2(q.cobrado)}</td>
-                  <td>{fecha(q.fecha_ultimo_cobro)}</td>
-                  <td className="derecha importe">{dinero2(q.importe)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {cuotas.length === 0 && <p className="vacio">No hay cuotas en esta liquidación.</p>}
+          {l.categorias.map((c) => {
+            const deCat = cuotas.filter((q) => q.categoria_id === c.categoria_id)
+            if (!deCat.length) return null
+            return (
+              <section key={c.categoria_id} className="cuotas-categoria">
+                <div className="cuotas-cat-titulo">
+                  <h3>{c.categoria} <small>{deCat.length} cuota{deCat.length === 1 ? '' : 's'} · $ {dinero2(c.importe)}</small></h3>
+                  <button className="btn-secundario" onClick={() => imprimirSocios(c.categoria_id)}>Imprimir / PDF</button>
+                </div>
+                <table className="tabla-historial">
+                  <thead>
+                    <tr><th>Socio</th><th>Tipo de cuota</th><th>Mes</th><th className="derecha">Valor</th>
+                      <th className="derecha">Cobrado</th><th>Último cobro</th><th className="derecha">Al profesor</th></tr>
+                  </thead>
+                  <tbody>
+                    {deCat.map((q) => (
+                      <tr key={q.cargo_id}>
+                        <td>{q.socio} <span className="suave">· Nº {String(q.numero_socio).padStart(4, '0')}</span></td>
+                        <td>{q.arancel}</td><td>{nombrePeriodo(q.periodo)}</td>
+                        <td className="derecha mono">{dinero2(q.valor)}</td>
+                        <td className={`derecha mono${q.cobrado < q.valor ? ' rojo' : ''}`}>{dinero2(q.cobrado)}</td>
+                        <td>{fecha(q.fecha_ultimo_cobro)}</td>
+                        <td className="derecha importe">{dinero2(q.importe)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            )
+          })}
+        </div>
+      )}
+
+      {imprimir !== null && cuotas && (
+        <div className="solo-imprimir">
+          {l.categorias.filter((c) => imprimir === 'todas' || c.categoria_id === imprimir).map((c) => (
+            <SociosCategoria key={c.categoria_id} l={l} c={c} cuotas={cuotas.filter((q) => q.categoria_id === c.categoria_id)} />
+          ))}
         </div>
       )}
 

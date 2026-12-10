@@ -10,6 +10,7 @@ import { dinero2, dni, escribiendo, fechaHora } from '../utils/formato'
 
 type Formato = 'ticket' | 'a4'
 const CLAVE_FORMATO = 'cef18.formato-recibo'
+const CLAVE_DUPLICADO = 'cef18.duplicado-recibo'
 
 /** Ticket para impresora térmica de 80 mm (72 mm imprimibles), letra grande y todo en negro. */
 function Ticket({ c }: { c: TComprobante }) {
@@ -26,7 +27,7 @@ function Ticket({ c }: { c: TComprobante }) {
       <div className="ticket-centro">{fechaHora(c.fecha_hora)}</div>
       <hr />
       <div className="ticket-negrita">{c.socio}</div>
-      <div>Socio Nº {String(c.numero_socio).padStart(4, '0')} · DNI {dni(c.dni)}</div>
+      <div>DNI {dni(c.dni)}</div>
       <div>{c.categoria} · {c.arancel}</div>
       <hr />
       {c.lineas.map((l) => (
@@ -44,6 +45,27 @@ function Ticket({ c }: { c: TComprobante }) {
       {c.lineas.some((l) => l.autorizado_por) && <div>Autorizó el descuento: {c.lineas.find((l) => l.autorizado_por)?.autorizado_por}</div>}
       <div className="ticket-chico ticket-centro ticket-pie">Comprobante no válido como factura.</div>
       {anulado && <div className="ticket-chico">ANULADO: {c.motivo_anulacion}</div>}
+    </article>
+  )
+}
+
+/** Duplicado de control: versión corta del recibo que queda en el club como registro. */
+function Duplicado({ c, formato }: { c: TComprobante; formato: Formato }) {
+  const anulado = c.estado === 'ANULADO'
+  return (
+    <article className={`duplicado duplicado-${formato}${anulado ? ' anulado' : ''}`}>
+      <div className="corte" aria-hidden><span>✂</span></div>
+      <div className="dup-titulo"><strong>DUPLICADO DE CONTROL</strong><span>CEF 18</span></div>
+      <div className="ticket-fila"><span>Nº {c.numero}</span><span>{fechaHora(c.fecha_hora)}</span></div>
+      <div className="ticket-negrita">{c.socio}</div>
+      <div>DNI {dni(c.dni)} · {c.categoria}</div>
+      <div className="dup-lineas">
+        {c.lineas.map((l) => (
+          <div key={l.cargo_id} className="ticket-fila"><span>{l.concepto}{l.descuento_pct > 0 ? ` (−${l.descuento_pct}%)` : ''}</span><span>{dinero2(l.monto_cobrado)}</span></div>
+        ))}
+      </div>
+      <div className="ticket-fila dup-total"><span>TOTAL · {c.pagos.map((p) => p.metodo).join(' + ')}</span><span>$ {dinero2(c.total)}</span></div>
+      <div className="ticket-chico dup-pie">Atendió: {c.atendio}{anulado ? ` · ANULADO: ${c.motivo_anulacion}` : ''}</div>
     </article>
   )
 }
@@ -69,7 +91,7 @@ function HojaA4({ c }: { c: TComprobante }) {
         </div>
       </header>
       <dl className="comp-datos">
-        <dt>Socio</dt><dd>{c.socio} — Nº {String(c.numero_socio).padStart(4, '0')}</dd>
+        <dt>Socio</dt><dd>{c.socio}</dd>
         <dt>DNI</dt><dd>{dni(c.dni)}</dd>
         <dt>Categoría</dt><dd>{c.categoria} · Arancel {c.arancel}</dd>
         <dt>Atendió</dt><dd>{c.atendio}</dd>
@@ -108,6 +130,10 @@ export function Comprobante() {
   const [formato, setFormato] = useState<Formato>(() => {
     try { return (localStorage.getItem(CLAVE_FORMATO) as Formato) || 'ticket' } catch { return 'ticket' }
   })
+  const [duplicado, setDuplicado] = useState(() => {
+    try { return localStorage.getItem(CLAVE_DUPLICADO) !== 'no' } catch { return true }
+  })
+  useEffect(() => { try { localStorage.setItem(CLAVE_DUPLICADO, duplicado ? 'si' : 'no') } catch { /* sin almacenamiento */ } }, [duplicado])
   const { puede } = useSesion()
   const cobrador = puede('SECRETARIO', 'ADMIN')
 
@@ -143,6 +169,8 @@ export function Comprobante() {
           <button className={formato === 'ticket' ? 'on' : ''} aria-pressed={formato === 'ticket'} onClick={() => setFormato('ticket')}>Ticket 80 mm</button>
           <button className={formato === 'a4' ? 'on' : ''} aria-pressed={formato === 'a4'} onClick={() => setFormato('a4')}>Hoja A4</button>
         </div>
+        <label className="check-linea"><input type="checkbox" checked={duplicado} onChange={(e) => setDuplicado(e.target.checked)} />
+          Duplicado de control</label>
         {formato === 'ticket' && <span className="suave">Al imprimir, elegí la impresora de tickets; márgenes «Ninguno» y escala 100 %.</span>}
       </div>
       {anulado && (
@@ -151,7 +179,10 @@ export function Comprobante() {
         </div>
       )}
       <HistorialFechas cambios={c.cambios_fecha} />
-      {formato === 'ticket' ? <Ticket c={c} /> : <HojaA4 c={c} />}
+      <div className={`recibo-impreso recibo-${formato}`}>
+        {formato === 'ticket' ? <Ticket c={c} /> : <HojaA4 c={c} />}
+        {duplicado && <Duplicado c={c} formato={formato} />}
+      </div>
       {dialogo === 'anular' && <AnularCobro cobroId={c.cobro_id} total={c.total} onCancelar={() => setDialogo(null)}
         onListo={(nuevo) => { setC(nuevo); setDialogo(null) }} />}
       {dialogo === 'fecha' && <CambiarFecha cobroId={c.cobro_id} fechaActual={c.fecha_hora} onCancelar={() => setDialogo(null)}

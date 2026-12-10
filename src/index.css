@@ -568,6 +568,8 @@ a.btn-salir { text-decoration: none; }
 .panel-caja h3 { font-family: var(--display); color: var(--azul); font-weight: 400; font-size: 16px; margin: 0 0 6px; }
 .panel-caja h3 small { font-family: var(--texto); color: var(--suave); font-size: 12px; }
 .arqueo { display: flex; flex-direction: column; gap: 10px; }
+.arqueo .campo { flex: none; }
+.arqueo p { margin: 0; }
 .arqueo-fila { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .arqueo-fila strong { font-family: var(--mono); font-size: 18px; color: var(--azul); }
 .arqueo-fila input { width: 150px; text-align: right; font-family: var(--mono); font-size: 18px; }
@@ -603,3 +605,64 @@ a.btn-salir { text-decoration: none; }
 .planilla-caja .comp-tabla th:nth-child(2), .planilla-caja .comp-tabla td:nth-child(2),
 .planilla-caja .comp-tabla th:nth-child(3), .planilla-caja .comp-tabla td:nth-child(3) { text-align: left; }
 .planilla-caja .comp-tabla td:last-child { white-space: nowrap; }
+
+/* ---------- Liquidación: cuotas por categoría y planilla de socios ---------- */
+.cuotas-categoria { margin-top: 18px; }
+.cuotas-cat-titulo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.cuotas-cat-titulo h3 { margin: 0; font-family: var(--display); color: var(--azul); }
+.cuotas-cat-titulo small { font-family: var(--texto); color: var(--suave, #666); font-size: 13px; margin-left: 8px; }
+.planilla-profes { margin: 12px 0 4px; font-weight: 600; }
+.planilla-socios .comp-tabla { font-size: 10.5pt; }
+.planilla-socios .comp-tabla th, .planilla-socios .comp-tabla td { padding: 6px 8px; white-space: nowrap; }
+.planilla-socios .comp-tabla th:nth-child(-n+3), .planilla-socios .comp-tabla td:nth-child(-n+3) { text-align: left; }
+.planilla-socios .comp-tabla td:first-child { white-space: normal; width: 34%; }
+@media print {
+  .imprimiendo-socios > .comprobante.planilla { display: none; }
+  .planilla-socios { break-after: page; }
+  .planilla-socios:last-child { break-after: auto; }
+}
+
+/* ---------- Caja: cobros del día ---------- */
+.cobros-dia { margin-top: 28px; }
+.cobros-dia-titulo { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.cobros-dia-titulo small { font-family: var(--texto); font-size: 13px; color: var(--suave); margin-left: 6px; }
+.cobros-dia .subnav { align-items: center; }
+.tabla-cobros-dia tr.tachado td { text-decoration: line-through; }
+.tabla-historial th.derecha { text-align: right; }
+.tabla-cobros-dia td a { color: var(--azul); font-family: var(--mono); font-size: 13.5px; }
+.tabla-cobros-dia tfoot td { font-weight: 700; border-top: 1.5px solid var(--azul); border-bottom: none; }
+.tabla-cobros-dia tfoot .suave { font-weight: 400; }
+.planilla-subtitulo { font-family: var(--display); font-size: 15px; margin: 22px 0 4px; }
+.planilla-caja .tabla-cobros-dia { font-size: 9pt; color: #111; }
+.planilla-caja .tabla-cobros-dia th, .planilla-caja .tabla-cobros-dia td { padding: 3px 4px; color: #111; white-space: nowrap; }
+.planilla-caja .tabla-cobros-dia td:nth-child(3), .planilla-caja .tabla-cobros-dia td:nth-child(5) { white-space: normal; }
+.planilla-caja .tabla-cobros-dia tfoot td { white-space: normal; }
+.planilla-caja .tabla-cobros-dia a { color: #111; text-decoration: none; }
+.planilla-caja .tabla-cobros-dia .importe { color: #111; }
+
+/* ---------- Duplicado de control del recibo ---------- */
+.duplicado { background: #fff; color: #000; font-family: var(--texto); font-weight: 500; line-height: 1.3; position: relative; }
+.duplicado .corte { position: relative; border-top: 1.5px dashed #000; margin: 0 0 3mm; height: 0; }
+.duplicado .corte span { position: absolute; left: 0; top: -0.75em; background: #fff; padding-right: 4px; font-size: 12pt; }
+.dup-titulo { display: flex; justify-content: space-between; gap: 2mm; font-family: var(--display); letter-spacing: .04em; margin-bottom: 1mm; white-space: nowrap; }
+.dup-lineas { margin: 1.5mm 0; border-top: 1px solid #000; padding-top: 1mm; }
+.dup-total { font-weight: 700; border-top: 1px solid #000; padding-top: 1mm; }
+.dup-total span:first-child { font-weight: 500; }
+.dup-pie { text-align: left; margin-top: 1mm; }
+.duplicado.anulado .dup-titulo strong::after { content: ' · ANULADO'; }
+/* En el rollo de 80 mm: debajo del ticket, más chico, para cortar. */
+.duplicado-ticket { width: 72mm; margin: 0 auto; padding: 8mm 2mm 6mm; font-size: 10pt; box-shadow: 0 10px 30px rgba(0, 0, 0, .12); }
+.duplicado-ticket .dup-titulo { font-size: 11pt; }
+.duplicado-ticket .dup-titulo span { display: none; }
+/* En A4: un talón en la misma hoja, debajo del recibo. */
+.duplicado-a4 { max-width: 780px; margin: 0 auto; padding: 10mm 48px 6mm; font-size: 11pt; border: 1px solid #ccc; border-top: none; }
+.duplicado-a4 .dup-titulo { font-size: 14pt; }
+.duplicado-a4 .ticket-negrita { font-size: 12pt; }
+@media print {
+  .recibo-ticket .ticket, .recibo-ticket .duplicado-ticket { page: ticket; }
+  .duplicado { box-shadow: none; border: none; }
+  .duplicado-ticket { margin: 0 auto; }
+  .duplicado { break-inside: avoid; }
+  html, body, #root { background: #fff !important; }
+}
+.planilla-caja .tabla-cobros-dia td a { font-size: 9pt; color: #111; }
