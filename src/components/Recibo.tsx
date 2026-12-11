@@ -91,7 +91,7 @@ export function Recibo(p: Props) {
             {problemaFecha(f) && <div className="suave">{problemaFecha(f)}</div>}
           </div>
         )}
-        <div className="mono">Socio: {p.socio.apellido.toUpperCase()}, {p.socio.nombre} ({String(p.socio.numero_socio).padStart(4, '0')})</div>
+        <div className="mono">Socio: {p.socio.apellido.toUpperCase()}, {p.socio.nombre}</div>
         <hr />
         {p.lineas.length === 0 ? (
           <p className="recibo-vacio">Marcá los cargos a cobrar y el recibo se arma acá.</p>

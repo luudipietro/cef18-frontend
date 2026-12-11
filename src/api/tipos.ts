@@ -122,7 +122,7 @@ export interface Liquidacion extends LiquidacionResumen {
 }
 
 export interface CuotaLiquidada {
-  cargo_id: number; socio_id: number; numero_socio: number; socio: string; categoria: string; arancel: string
+  cargo_id: number; socio_id: number; numero_socio: number; socio: string; categoria_id: number; categoria: string; arancel: string
   periodo: string; valor: number; cobrado: number; fecha_ultimo_cobro: string; importe: number
 }
 
@@ -135,11 +135,19 @@ export interface MovimientoCaja {
   anulable: boolean; descontado: boolean; fecha_registro: string | null
 }
 
+/** Una fila por concepto cobrado en el día (todos los medios de pago). */
+export interface CobroDelDia {
+  cobro_id: number; fecha_hora: string; socio_id: number; socio: string; numero_socio: number
+  categoria: string; categoria_orden: number | null; concepto: string; concepto_orden: string
+  importe: number; metodos: string; efectivo: boolean; estado: string; usuario: string | null
+}
+
 export interface CajaDia {
   fecha: string; es_hoy: boolean; estado: 'SIN_ABRIR' | 'ABIERTA' | 'CERRADA'
   fondo_inicial: number; ingresos: number; egresos: number; saldo: number
   abierta_por: string | null; fecha_apertura: string | null
   movimientos: MovimientoCaja[]
+  cobros: CobroDelDia[]
   otros_medios: { metodo: string; cantidad: number; total: number }[]
   dias_sin_cerrar: string[]
   cierre: {
