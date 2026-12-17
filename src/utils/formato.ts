@@ -19,6 +19,13 @@ export const fecha = (iso: string | Date) => {
   return `${dos(d.getDate())}/${dos(d.getMonth() + 1)}/${d.getFullYear()}`
 }
 
+/** Años cumplidos a hoy, desde una fecha 'AAAA-MM-DD'. */
+export const edad = (nacimiento: string) => {
+  const hoy = new Date()
+  const [a, m, d] = nacimiento.slice(0, 10).split('-').map(Number)
+  return hoy.getFullYear() - a - (hoy.getMonth() + 1 < m || (hoy.getMonth() + 1 === m && hoy.getDate() < d) ? 1 : 0)
+}
+
 /** dd/mm/aaaa hh:mm (24 hs). */
 export const fechaHora = (iso: string | Date) => {
   const d = typeof iso === 'string' ? new Date(iso) : iso

@@ -231,10 +231,10 @@ export const textoRango = (r: Rango) => (r.desde === r.hasta ? `Del ${fecha(r.de
 export interface Periodo { clave: string; desde: string; hasta: string; estado: 'CERRADA' | 'BORRADOR' | 'EN_CURSO' | 'MES' | 'RANGO' }
 
 /** Encabezado de la columna de un período: el mes (de la liquidación o calendario) o, si es todo junto, «Total». */
-export const nombreColumna = (p: Periodo) => (p.clave === 'total' ? 'Total del rango' : nombrePeriodo(p.clave))
+export const nombreColumna = (p: Periodo) =>
+  p.clave === 'total' ? 'Total del rango' : p.estado === 'EN_CURSO' ? 'Período en curso' : nombrePeriodo(p.clave)
 
-export const textoPeriodo = (p: Periodo) =>
-  `${nombreColumna(p)} (${fecha(p.desde).slice(0, 5)} al ${fecha(p.hasta).slice(0, 5)})${p.estado === 'EN_CURSO' ? ' · en curso' : ''}`
+export const textoPeriodo = (p: Periodo) => `${nombreColumna(p)} (${fecha(p.desde).slice(0, 5)} al ${fecha(p.hasta).slice(0, 5)})`
 
 export type Agrupar = 'cierre' | 'mes' | 'total'
 export const TEXTO_AGRUPAR: Record<Agrupar, string> = { cierre: 'Por período de cierre', mes: 'Por mes', total: 'Todo junto' }

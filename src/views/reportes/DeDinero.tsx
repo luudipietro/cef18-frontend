@@ -91,7 +91,7 @@ export function ReporteIngresos() {
   const { datos, error, cargando } = useDatos<{ metodos: string[]; filas: IngresoPeriodo[] }>('/reportes/ingresos', { ...rango, agrupar })
   const filas = datos?.filas ?? []
   const columnas: Columna<IngresoPeriodo>[] = [
-    { titulo: 'Período', valor: nombreColumna, mostrar: (f) => <>{nombreColumna(f)}<small className="suave"> {fecha(f.desde).slice(0, 5)} al {fecha(f.hasta).slice(0, 5)}{f.estado === 'EN_CURSO' ? ' · en curso' : ''}</small></> },
+    { titulo: 'Período', valor: nombreColumna, mostrar: (f) => <>{nombreColumna(f)}<small className="suave"> {fecha(f.desde).slice(0, 5)} al {fecha(f.hasta).slice(0, 5)}</small></> },
     { titulo: 'Desde', valor: (f) => f.desde, tipo: 'fecha', soloExcel: true },
     { titulo: 'Hasta', valor: (f) => f.hasta, tipo: 'fecha', soloExcel: true },
     { titulo: 'Cuotas', valor: (f) => f.cuotas, tipo: 'dinero', total: true },
@@ -106,7 +106,7 @@ export function ReporteIngresos() {
       <Hoja titulo="Ingresos por forma de pago" detalle={detallePeriodos(rango, agrupar)} horizontal>
         {filas.length ? <TablaReporte columnas={columnas} filas={filas} clave={(f) => f.clave} />
           : !cargando && <p className="vacio">No hay ingresos para mostrar.</p>}
-        <p className="suave">Cuotas + Seguros y la suma de las formas de pago son dos maneras de abrir el mismo total.</p>
+        <p className="suave">Cuotas + Seguros y la suma de las formas de pago son dos maneras de abrir el mismo total. Período en curso: desde el día siguiente al último cierre de liquidación, todavía sin liquidar.</p>
       </Hoja>
     </PaginaReporte>
   )

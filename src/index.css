@@ -707,7 +707,9 @@ a.btn-salir { text-decoration: none; }
 .tabla-reporte tr.tachado td { text-decoration: line-through; color: #555; }
 .tabla-reporte tr.con-diferencia td:nth-child(8) { font-weight: 700; }
 .periodos-detalle { color: #333; font-size: 13px; margin: 10px 0 0; }
-.leyenda-planilla { margin-top: 10px; font-size: 13px; }
+.leyenda-planilla { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: 0 0 10px; font-size: 13px; color: #333; }
+.leyenda-planilla b { display: inline-block; min-width: 14px; text-align: center; margin-right: 4px; }
+.leyenda-planilla .casillero-vacio { width: 12px; height: 12px; min-width: 0; border: 1px solid #555; vertical-align: -1px; }
 @media print {
   @page horizontal { size: A4 landscape; margin: 10mm; }
   .reporte { animation: none; }

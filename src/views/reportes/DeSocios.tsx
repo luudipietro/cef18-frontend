@@ -111,6 +111,18 @@ interface SocioPlanilla {
 const MARCA: Record<string, string> = { P: '✓', D: '✗', A: '—', F: '' }
 const seguroTexto = (f: SocioPlanilla) => estadoSeguro(f.seguro_pagadas, f.seguro_cuotas)?.texto ?? 'Sí'
 
+/** Qué significa cada casillero de la temporada (va arriba de cada hoja). */
+function Leyenda() {
+  return (
+    <p className="leyenda-planilla">
+      <span><b>✓</b> pagó la cuota</span>
+      <span><b>✗</b> la debe (pendiente o pagada en parte)</span>
+      <span><b>—</b> cuota anulada</span>
+      <span><b className="casillero-vacio" /> sin cuota ese mes (antes de su ingreso o todavía no generada)</span>
+    </p>
+  )
+}
+
 /** 5.3 · Una hoja por categoría con los socios, sus 12 meses y el seguro: la que se le da al profesor. */
 export function ReportePlanilla() {
   const anioActual = new Date().getFullYear()
@@ -132,7 +144,7 @@ export function ReportePlanilla() {
   ]
   const porCategoria = [...filas.reduce((m, f) => m.set(f.categoria, [...(m.get(f.categoria) ?? []), f]), new Map<string, SocioPlanilla[]>())]
   return (
-    <PaginaReporte titulo="Planilla por categoría" ayuda="Una hoja por categoría: ✓ pagó · ✗ debe · — anulada · en blanco, a generar"
+    <PaginaReporte titulo="Planilla por categoría" ayuda="Una hoja por categoría con los 12 meses de cada socio y su seguro"
       filtros={<>
         <SelectorCategoria valor={categoria} onChange={setCategoria} />
         <select className="chip" value={anio} onChange={(e) => setAnio(Number(e.target.value))} aria-label="Año">
@@ -144,8 +156,8 @@ export function ReportePlanilla() {
         <Hoja key={cat} titulo={`Planilla de la categoría · temporada ${anio}`}
           detalle={lista[0].profesores.length ? `Profesores: ${lista[0].profesores.join(' · ')}` : 'Sin profesor asignado'}
           derecha={<><h1>{cat.toUpperCase()}</h1><p>{lista.length} socio{lista.length === 1 ? '' : 's'}</p></>} horizontal salto>
+          <Leyenda />
           <TablaReporte columnas={columnas} filas={lista} clave={(f) => f.socio_id} />
-          <p className="suave leyenda-planilla">✓ pagó · ✗ debe · — anulada · en blanco: todavía no se generó</p>
         </Hoja>
       ))}
       {!filas.length && !cargando && <p className="vacio">No hay socios activos en esa categoría.</p>}
