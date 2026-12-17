@@ -13,6 +13,8 @@ type Vista = 'carnets' | 'lista'
 type Orden = 'apellido' | 'categoria' | 'numero'
 const CLAVE_VISTA = 'cef18.vista-socios'
 const CLAVE_ORDEN = 'cef18.orden-socios'
+/** Se traen todos los socios, pero se dibujan de a tandas a medida que se baja: con cientos, la pantalla no se traba. */
+const TANDA = 60
 
 function Estado({ s }: { s: SocioResumen }) {
   const seguro = estadoSeguro(s.seguro_pagadas, s.seguro_cuotas)
@@ -73,7 +75,10 @@ export function Socios() {
   const [cargando, setCargando] = useState(false)
   const [error, setError] = useState('')
   const [foco, setFoco] = useState(0)
+  const [visibles, setVisibles] = useState(TANDA)
   const input = useRef<HTMLInputElement>(null)
+  const fin = useRef<HTMLDivElement>(null)
+  const conTeclado = useRef(false)
   const cobrador = puede('SECRETARIO', 'ADMIN')
 
   useEffect(() => { api<Categoria[]>('/categorias').then(setCategorias).catch(() => {}) }, [])
@@ -92,22 +97,40 @@ export function Socios() {
     setCargando(true)
     const id = setTimeout(() => {
       api<SocioResumen[]>('/socios', { params: { q, con_deuda: conDeuda, activos: !conBajas, categoria_id: categoriaId, orden } })
-        .then((r) => { if (vigente) { setResultados(r); setFoco(0); setError('') } })
+        .then((r) => { if (vigente) { setResultados(r); setFoco(0); setVisibles(TANDA); setError('') } })
         .catch((e) => vigente && setError(e.message))
         .finally(() => vigente && setCargando(false))
     }, 180)
     return () => { vigente = false; clearTimeout(id) }
   }, [q, conDeuda, conBajas, categoriaId, orden, recarga])
 
+  // Al acercarse al final de lo dibujado, se agrega otra tanda
+  const hayMas = visibles < resultados.length
+  useEffect(() => {
+    if (!hayMas || !fin.current) return
+    const observador = new IntersectionObserver((e) => { if (e[0].isIntersecting) setVisibles((v) => v + TANDA) }, { rootMargin: '600px' })
+    observador.observe(fin.current)
+    return () => observador.disconnect()
+  }, [hayMas, visibles])
+
+  // Con las flechas, el socio elegido siempre queda a la vista (con el mouse no se mueve la pantalla)
+  useEffect(() => {
+    if (!conTeclado.current) return
+    conTeclado.current = false
+    document.querySelector('.carnet-mini.foco, .lista-socios tr.foco')?.scrollIntoView({ block: 'nearest' })
+  }, [foco])
+
   const elegir = (s: SocioResumen) => navegar(cobrador ? `/cobros/${s.id}` : `/socios/${s.id}`)
 
   // En la grilla de carnets ↑↓ saltan una fila (3 columnas); en la lista, de a uno.
   const salto = vista === 'carnets' ? 3 : 1
+  const ultimo = Math.min(visibles, resultados.length) - 1
   const onTeclaBuscador = (e: React.KeyboardEvent) => {
+    if (e.key.startsWith('Arrow')) conTeclado.current = true
     if (e.key === 'Enter' && resultados[foco]) { e.preventDefault(); elegir(resultados[foco]) }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); setFoco((f) => Math.min(f + salto, resultados.length - 1)) }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); setFoco((f) => Math.min(f + salto, ultimo)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setFoco((f) => Math.max(f - salto, 0)) }
-    else if (e.key === 'ArrowRight' && vista === 'carnets') { e.preventDefault(); setFoco((f) => Math.min(f + 1, resultados.length - 1)) }
+    else if (e.key === 'ArrowRight' && vista === 'carnets') { e.preventDefault(); setFoco((f) => Math.min(f + 1, ultimo)) }
     else if (e.key === 'ArrowLeft' && vista === 'carnets') { e.preventDefault(); setFoco((f) => Math.max(f - 1, 0)) }
     else if (e.key === 'Escape') setParams({})
   }
@@ -155,7 +178,7 @@ export function Socios() {
 
       {vista === 'carnets' ? (
         <div className="grilla-carnets">
-          {resultados.map((s, i) => (
+          {resultados.slice(0, visibles).map((s, i) => (
             <CarnetMini key={s.id} socio={s} activo={i === foco} accion={accion}
               onElegir={() => elegir(s)} onEditar={() => navegar(`/socios/${s.id}`)} />
           ))}
@@ -166,9 +189,9 @@ export function Socios() {
             <tr><th>Nº</th><th>Socio</th><th>DNI</th><th>Categoría</th><th>Arancel</th><th>Cuotas {new Date().getFullYear()}</th><th>Estado</th><th aria-label="Acciones" /></tr>
           </thead>
           <tbody>
-            {resultados.map((s, i) => (
+            {resultados.slice(0, visibles).map((s, i) => (
               <tr key={s.id} className={`${i === foco ? 'foco' : ''}${s.activo ? '' : ' baja'}${estadoSeguro(s.seguro_pagadas, s.seguro_cuotas)?.clase === 'sin' ? ' sin-seguro' : ''}`}
-                onClick={() => elegir(s)} onMouseEnter={() => setFoco(i)}>
+                onClick={() => elegir(s)} onMouseMove={(e) => { if (e.movementX || e.movementY) setFoco(i) }}>
                 <td className="numero">{String(s.numero_socio).padStart(4, '0')}</td>
                 <td className="nombre">{s.apellido.toUpperCase()}, {s.nombre}</td>
                 <td>{dni(s.dni)}</td>
@@ -182,6 +205,7 @@ export function Socios() {
           </tbody>
         </table>
       )}
+      {hayMas && <div ref={fin} className="vacio">Mostrando {visibles} de {resultados.length}…</div>}
       {generando && <GenerarCuotas onCerrar={() => { setGenerando(false); setRecarga((r) => r + 1) }} />}
       {!cargando && resultados.length === 0 && (
         <div className="vacio">No hay socios que coincidan con «{q}».{cobrador && ' Podés registrarlo con Alt + N.'}</div>
