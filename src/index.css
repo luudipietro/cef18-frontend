@@ -666,3 +666,61 @@ a.btn-salir { text-decoration: none; }
   html, body, #root { background: #fff !important; }
 }
 .planilla-caja .tabla-cobros-dia td a { font-size: 9pt; color: #111; }
+
+/* ---------- Módulo 5: reportes ---------- */
+.reportes-grupo { margin-bottom: 26px; }
+.reportes-grupo h2 { font-family: var(--display); color: var(--azul); font-size: 18px; font-weight: 400; margin-bottom: 10px; text-transform: uppercase; letter-spacing: .04em; }
+.reportes-grilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.reporte-tarjeta { background: #fff; border: 1.5px solid var(--gris); border-left: 6px solid var(--azul); border-radius: var(--radio); padding: 14px 18px;
+  text-decoration: none; color: var(--tinta); display: flex; flex-direction: column; gap: 6px; transition: transform .12s, border-color .12s; }
+.reporte-tarjeta:hover, .reporte-tarjeta:focus-visible { transform: translateY(-2px); border-color: var(--amarillo-borde); border-left-color: var(--amarillo); }
+.reporte-tarjeta strong { font-family: var(--display); color: var(--azul); font-size: 19px; font-weight: 700; }
+.reporte-tarjeta span { color: var(--suave); font-size: 14.5px; }
+.reporte-tarjeta .reporte-num { font-family: var(--display); color: var(--azul); background: var(--amarillo); align-self: flex-start; border-radius: 6px; padding: 1px 8px; font-size: 13px; }
+.reporte .titulo-fila { align-items: center; margin-bottom: 8px; }
+.reporte .volver { text-decoration: none; }
+.filtros-reporte { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 16px; }
+.filtros-reporte .filtros { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.filtros-reporte select.chip { padding: 8px 12px; }
+.selector-ver { display: inline-flex; gap: 6px; margin-left: 8px; }
+.planilla-reporte { max-width: 1180px; margin-bottom: 22px; padding: 0 32px 22px; }
+.planilla-reporte header img { height: 80px; }
+.planilla-reporte header { padding: 18px 0 14px; }
+.planilla-reporte .comp-numero h1 { font-size: 30px; }
+.planilla-reporte .reporte-titulo { font-family: var(--display); color: #111; font-size: 18px; }
+.tabla-reporte { font-size: 10.5pt; margin-top: 14px; }
+.tabla-reporte th, .tabla-reporte td { padding: 6px 8px; vertical-align: top; }
+.tabla-reporte th.txt, .tabla-reporte td.txt { text-align: left; }
+.tabla-reporte td.mono { white-space: nowrap; }
+.tabla-reporte td.meses, .tabla-reporte td.obs { white-space: normal; min-width: 120px; }
+.tabla-reporte th.mes-col, .tabla-reporte td.mes-col { text-align: center; width: 34px; padding: 6px 2px; }
+.tabla-reporte .marca-P { font-weight: 700; }
+.tabla-reporte .marca-D { font-weight: 700; color: #111; }
+.tabla-reporte .fuerte { font-weight: 700; }
+.tabla-reporte .separa { border-right: 1.5px solid #111; }
+.tabla-reporte tr.grupo td { font-family: var(--display); font-size: 15px; padding-top: 16px; border-bottom: 1.5px solid #111; text-align: left; }
+.tabla-reporte tr.subtotal td { font-weight: 700; border-bottom: 1.5px solid #111; }
+.tabla-reporte tfoot tr.total td { font-weight: 700; border-top: 2px solid #111; border-bottom: 2px solid #111; }
+.tabla-reporte tfoot tr.total td:first-child, .tabla-reporte tr.subtotal td:first-child { text-align: left; }
+.tabla-reporte tr.clic { cursor: pointer; }
+.tabla-reporte tr.clic:hover td { background: #f4f4f4; }
+.tabla-reporte tr.tachado td { text-decoration: line-through; color: #555; }
+.tabla-reporte tr.con-diferencia td:nth-child(8) { font-weight: 700; }
+.periodos-detalle { color: #333; font-size: 13px; margin: 10px 0 0; }
+.leyenda-planilla { margin-top: 10px; font-size: 13px; }
+@media print {
+  @page horizontal { size: A4 landscape; margin: 10mm; }
+  .reporte { animation: none; }
+  .planilla-reporte { max-width: none; padding: 0; margin: 0; border-top-width: 6px; }
+  .planilla-reporte.horizontal { page: horizontal; }
+  .planilla-reporte.salto { break-after: page; }
+  .planilla-reporte.salto:last-of-type { break-after: auto; }
+  .tabla-reporte { font-size: 9.5pt; }
+  .tabla-reporte th, .tabla-reporte td { padding: 4px 6px; }
+  /* Cada categoría entera en una hoja si entra; el total, solo al final (no al pie de cada hoja). */
+  .tabla-reporte tbody { break-inside: avoid; }
+  .tabla-reporte tfoot { display: table-row-group; }
+  .tabla-reporte tr.grupo { break-after: avoid; }
+  .tabla-reporte tr { break-inside: avoid; }
+  .tabla-reporte thead { display: table-header-group; }
+}

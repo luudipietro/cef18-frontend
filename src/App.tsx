@@ -11,6 +11,7 @@ import { Liquidaciones } from './views/Liquidaciones'
 import { Login } from './views/Login'
 import { Montos } from './views/Montos'
 import { Profesores } from './views/Profesores'
+import { Reporte, Reportes } from './views/reportes/Reportes'
 import { SocioForm } from './views/SocioForm'
 import { Socios } from './views/Socios'
 import { Usuarios } from './views/Usuarios'
@@ -56,6 +57,8 @@ export default function App() {
             <Route path="/profes/liquidaciones/:id" element={<SoloPagos><Liquidacion /></SoloPagos>} />
             <Route path="/profes/profesores" element={<SoloPagos><Profesores /></SoloPagos>} />
             <Route path="/caja" element={<Caja />} />
+            <Route path="/reportes" element={<Reportes />} />
+            <Route path="/reportes/:clave" element={<Reporte />} />
             <Route path="/usuarios" element={<SoloAdmin><Usuarios /></SoloAdmin>} />
             <Route path="/montos" element={<SoloAdmin><Montos /></SoloAdmin>} />
           </Route>
