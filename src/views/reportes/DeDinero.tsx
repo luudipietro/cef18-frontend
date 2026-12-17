@@ -2,44 +2,48 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { dinero2, fecha, fechaHora, nombrePeriodo } from '../../utils/formato'
 import {
-  Hoja, PaginaReporte, RangoFechas, SelectorPeriodos, SelectorVer, TablaReporte, csvDe, rangoInicial, textoPeriodo,
-  textoRango, useDatos, type Columna, type Periodo, type Rango,
+  Hoja, PaginaReporte, RangoFechas, SelectorAgrupar, SelectorVer, TEXTO_AGRUPAR, TablaReporte, excelDe, nombreColumna,
+  rangoInicial, textoPeriodo, textoRango, useDatos, type Agrupar, type Columna, type Periodo, type Rango,
 } from './comun'
 
 /* Reportes con la plata del club: los ven el encargado de pagos y el administrador. */
 
+const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
 interface Valor { cantidad: number; importe: number }
 interface FilaCategoria { categoria: string; valores: Valor[] }
 
-const textoPeriodos = (sel: { desde: string; hasta: string }, n: number) =>
-  !sel.desde && !sel.hasta ? `Últimos ${n} períodos de cierre` : 'Períodos de cierre elegidos'
-
-/** Cuadro categoría × período (cantidad o importe), con total por fila y por columna. */
+/** Cuadro categoría × período (cantidad o importe), con el total por fila si hay más de una columna. */
 function columnasMatriz(titulos: string[], ver: 'cantidad' | 'importe'): Columna<FilaCategoria>[] {
   const tipo = ver === 'cantidad' ? 'numero' : 'dinero'
   return [
     { titulo: 'Categoría', valor: (f) => f.categoria },
     ...titulos.map((t, i): Columna<FilaCategoria> => ({ titulo: t, valor: (f) => f.valores[i][ver], tipo, total: true })),
-    { titulo: 'Total', valor: (f) => f.valores.reduce((s, v) => s + v[ver], 0), tipo, total: true, clase: 'fuerte' },
+    ...(titulos.length > 1
+      ? [{ titulo: 'Total', valor: (f: FilaCategoria) => f.valores.reduce((s, v) => s + v[ver], 0), tipo, total: true, clase: 'fuerte' } as Columna<FilaCategoria>]
+      : []),
   ]
 }
 
-/** 5.4 · Cuotas cobradas por categoría en cada período de cierre. */
+const detallePeriodos = (rango: Rango, agrupar: Agrupar) => `${textoRango(rango)} · ${TEXTO_AGRUPAR[agrupar].toLowerCase()}`
+
+/** 5.4 · Cuotas cobradas por categoría entre dos fechas, por período de cierre, por mes o todo junto. */
 export function ReporteCuotas() {
-  const [sel, setSel] = useState({ desde: '', hasta: '' })
+  const [rango, setRango] = useState<Rango>(() => rangoInicial('anio'))
+  const [agrupar, setAgrupar] = useState<Agrupar>('cierre')
   const [ver, setVer] = useState<'cantidad' | 'importe'>('cantidad')
-  const { datos, error, cargando } = useDatos<{ periodos: Periodo[]; filas: FilaCategoria[] }>('/reportes/cuotas', sel)
+  const { datos, error, cargando } = useDatos<{ periodos: Periodo[]; filas: FilaCategoria[] }>('/reportes/cuotas', { ...rango, agrupar })
   const periodos = datos?.periodos ?? []
-  const columnas = columnasMatriz(periodos.map((p) => nombrePeriodo(p.clave)), ver)
+  const columnas = columnasMatriz(periodos.map(nombreColumna), ver)
   return (
     <PaginaReporte titulo="Cuotas cobradas por período" ayuda="Período de cierre: del día siguiente a un cierre de liquidación hasta el próximo"
-      filtros={<><SelectorPeriodos valor={sel} onChange={setSel} /><SelectorVer valor={ver} onChange={setVer} /></>}
-      onCsv={() => csvDe(`cuotas_${ver}`, columnas, datos?.filas ?? [])} error={error} cargando={cargando}>
+      filtros={<><RangoFechas valor={rango} onChange={setRango} anual /><SelectorAgrupar valor={agrupar} onChange={setAgrupar} /><SelectorVer valor={ver} onChange={setVer} /></>}
+      onExcel={() => excelDe(`cuotas_${ver}`, 'Cuotas cobradas', columnas, datos?.filas ?? [])} error={error} cargando={cargando}>
       <Hoja titulo={ver === 'cantidad' ? 'Cuotas cobradas por categoría (cantidad)' : 'Cuotas cobradas por categoría (importe)'}
-        detalle={textoPeriodos(sel, periodos.length)} horizontal>
-        <p className="periodos-detalle">{periodos.map((p) => textoPeriodo(p) + (p.estado === 'EN_CURSO' ? ' · en curso' : '')).join(' · ')}</p>
+        detalle={detallePeriodos(rango, agrupar)} horizontal>
+        {agrupar !== 'total' && <p className="periodos-detalle">{periodos.map(textoPeriodo).join(' · ')}</p>}
         {datos?.filas.length ? <TablaReporte columnas={columnas} filas={datos.filas} clave={(f) => f.categoria} />
-          : !cargando && <p className="vacio">No se cobraron cuotas en esos períodos.</p>}
+          : !cargando && <p className="vacio">No se cobraron cuotas en esas fechas.</p>}
         <p className="suave">La categoría es la actual del socio. Una cuota pagada en partes dentro del mismo período cuenta una vez; el importe es lo cobrado, con los descuentos.</p>
       </Hoja>
     </PaginaReporte>
@@ -48,12 +52,12 @@ export function ReporteCuotas() {
 
 interface LiqHistorica { id: number; clave: string; desde: string; hasta: string; total: number; adelantos: number; neto: number }
 
-/** 5.5 · Lo liquidado a profesores por categoría en las liquidaciones cerradas. */
+/** 5.5 · Lo liquidado a profesores por categoría en las liquidaciones cerradas entre dos fechas (día de cierre). */
 export function ReporteLiquidaciones() {
   const navegar = useNavigate()
-  const [sel, setSel] = useState({ desde: '', hasta: '' })
+  const [rango, setRango] = useState<Rango>(() => rangoInicial('anio'))
   const [ver, setVer] = useState<'cantidad' | 'importe'>('importe')
-  const { datos, error, cargando } = useDatos<{ liquidaciones: LiqHistorica[]; filas: FilaCategoria[] }>('/reportes/liquidaciones', sel)
+  const { datos, error, cargando } = useDatos<{ liquidaciones: LiqHistorica[]; filas: FilaCategoria[] }>('/reportes/liquidaciones', { ...rango })
   const liqs = datos?.liquidaciones ?? []
   const columnas = columnasMatriz(liqs.map((l) => nombrePeriodo(l.clave)), ver)
   const columnasResumen: Columna<LiqHistorica>[] = [
@@ -64,15 +68,15 @@ export function ReporteLiquidaciones() {
     { titulo: 'Neto pagado', valor: (l) => l.neto, tipo: 'dinero', total: true, clase: 'fuerte' },
   ]
   return (
-    <PaginaReporte titulo="Histórico de liquidaciones" ayuda="Solo liquidaciones cerradas · clic en una liquidación para abrirla"
-      filtros={<><SelectorPeriodos valor={sel} onChange={setSel} /><SelectorVer valor={ver} onChange={setVer} /></>}
-      onCsv={() => csvDe(`liquidaciones_${ver}`, columnas, datos?.filas ?? [])} error={error} cargando={cargando}>
-      <Hoja titulo="Pago a profesores por categoría" detalle={!sel.desde && !sel.hasta ? 'Últimas liquidaciones cerradas' : 'Liquidaciones cerradas elegidas'} horizontal>
+    <PaginaReporte titulo="Histórico de liquidaciones" ayuda="Liquidaciones cerradas cuyo día de cierre cae entre las dos fechas · clic en una para abrirla"
+      filtros={<><RangoFechas valor={rango} onChange={setRango} anual /><SelectorVer valor={ver} onChange={setVer} /></>}
+      onExcel={() => excelDe(`liquidaciones_${ver}`, 'Liquidaciones', columnas, datos?.filas ?? [])} error={error} cargando={cargando}>
+      <Hoja titulo="Pago a profesores por categoría" detalle={`Liquidaciones cerradas · día de cierre ${textoRango(rango).toLowerCase()}`} horizontal>
         {liqs.length ? <>
           <TablaReporte columnas={columnas} filas={datos!.filas} clave={(f) => f.categoria} />
           <h3 className="planilla-subtitulo">Totales por liquidación</h3>
           <TablaReporte columnas={columnasResumen} filas={liqs} clave={(l) => l.id} alClic={(l) => navegar(`/profes/liquidaciones/${l.id}`)} />
-        </> : !cargando && <p className="vacio">No hay liquidaciones cerradas en esos períodos.</p>}
+        </> : !cargando && <p className="vacio">No hay liquidaciones cerradas con el día de cierre en esas fechas.</p>}
       </Hoja>
     </PaginaReporte>
   )
@@ -80,27 +84,28 @@ export function ReporteLiquidaciones() {
 
 interface IngresoPeriodo extends Periodo { cuotas: number; seguros: number; metodos: number[]; total: number }
 
-/** 5.6 · Ingresos por período de cierre: por concepto y por forma de pago. */
+/** 5.6 · Ingresos entre dos fechas (por período de cierre, por mes o todo junto): por concepto y por forma de pago. */
 export function ReporteIngresos() {
-  const [sel, setSel] = useState({ desde: '', hasta: '' })
-  const { datos, error, cargando } = useDatos<{ metodos: string[]; filas: IngresoPeriodo[] }>('/reportes/ingresos', sel)
+  const [rango, setRango] = useState<Rango>(() => rangoInicial('anio'))
+  const [agrupar, setAgrupar] = useState<Agrupar>('cierre')
+  const { datos, error, cargando } = useDatos<{ metodos: string[]; filas: IngresoPeriodo[] }>('/reportes/ingresos', { ...rango, agrupar })
   const filas = datos?.filas ?? []
   const columnas: Columna<IngresoPeriodo>[] = [
-    { titulo: 'Período', valor: (f) => nombrePeriodo(f.clave), mostrar: (f) => <>{nombrePeriodo(f.clave)}<small className="suave"> {fecha(f.desde).slice(0, 5)} al {fecha(f.hasta).slice(0, 5)}{f.estado === 'EN_CURSO' ? ' · en curso' : ''}</small></> },
-    { titulo: 'Desde', valor: (f) => f.desde, soloCsv: true },
-    { titulo: 'Hasta', valor: (f) => f.hasta, soloCsv: true },
+    { titulo: 'Período', valor: nombreColumna, mostrar: (f) => <>{nombreColumna(f)}<small className="suave"> {fecha(f.desde).slice(0, 5)} al {fecha(f.hasta).slice(0, 5)}{f.estado === 'EN_CURSO' ? ' · en curso' : ''}</small></> },
+    { titulo: 'Desde', valor: (f) => f.desde, tipo: 'fecha', soloExcel: true },
+    { titulo: 'Hasta', valor: (f) => f.hasta, tipo: 'fecha', soloExcel: true },
     { titulo: 'Cuotas', valor: (f) => f.cuotas, tipo: 'dinero', total: true },
     { titulo: 'Seguros', valor: (f) => f.seguros, tipo: 'dinero', total: true, clase: 'separa' },
     ...(datos?.metodos ?? []).map((m, i): Columna<IngresoPeriodo> => ({ titulo: m, valor: (f) => f.metodos[i], tipo: 'dinero', total: true })),
     { titulo: 'Total', valor: (f) => f.total, tipo: 'dinero', total: true, clase: 'fuerte' },
   ]
   return (
-    <PaginaReporte titulo="Ingresos por forma de pago" ayuda="Lo cobrado (cobros vigentes) en cada período de cierre, por concepto y por forma de pago"
-      filtros={<SelectorPeriodos valor={sel} onChange={setSel} />} onCsv={() => csvDe('ingresos', columnas, filas)}
-      error={error} cargando={cargando}>
-      <Hoja titulo="Ingresos por período de cierre" detalle={textoPeriodos(sel, filas.length)} horizontal>
+    <PaginaReporte titulo="Ingresos por forma de pago" ayuda="Lo cobrado (cobros vigentes) entre dos fechas, por concepto y por forma de pago"
+      filtros={<><RangoFechas valor={rango} onChange={setRango} anual /><SelectorAgrupar valor={agrupar} onChange={setAgrupar} /></>}
+      onExcel={() => excelDe('ingresos', 'Ingresos', columnas, filas)} error={error} cargando={cargando}>
+      <Hoja titulo="Ingresos por forma de pago" detalle={detallePeriodos(rango, agrupar)} horizontal>
         {filas.length ? <TablaReporte columnas={columnas} filas={filas} clave={(f) => f.clave} />
-          : !cargando && <p className="vacio">No hay períodos para mostrar.</p>}
+          : !cargando && <p className="vacio">No hay ingresos para mostrar.</p>}
         <p className="suave">Cuotas + Seguros y la suma de las formas de pago son dos maneras de abrir el mismo total.</p>
       </Hoja>
     </PaginaReporte>
@@ -138,7 +143,7 @@ export function ReporteCaja() {
   ]
   return (
     <PaginaReporte titulo="Resumen de caja" ayuda="Clic en un día para abrir su caja · ✎ cambió algo después del cierre (la diferencia es la actual)"
-      filtros={<RangoFechas valor={rango} onChange={setRango} />} onCsv={() => csvDe('caja', columnas, filas)}
+      filtros={<RangoFechas valor={rango} onChange={setRango} />} onExcel={() => excelDe('caja', 'Caja', columnas, filas)}
       error={error} cargando={cargando}>
       <Hoja titulo="Resumen de caja diaria" detalle={textoRango(rango)} horizontal>
         {filas.length ? <TablaReporte columnas={columnas} filas={filas} clave={(f) => f.fecha} alClic={(f) => navegar(`/caja?fecha=${f.fecha}`)}
@@ -160,10 +165,18 @@ export function ReporteEgresos() {
   const [rango, setRango] = useState<Rango>(() => rangoInicial('mes'))
   const [concepto, setConcepto] = useState('')
   const [anulados, setAnulados] = useState(false)
+  const [buscar, setBuscar] = useState('')
   const { datos, error, cargando } = useDatos<Egreso[]>('/reportes/egresos', { ...rango, concepto: concepto || null, incluir_anulados: anulados })
-  const filas = [...(datos ?? [])].sort((a, b) => a.concepto.localeCompare(b.concepto) || a.fecha_hora.localeCompare(b.fecha_hora))
+  // Búsqueda en el concepto, el detalle y la persona, sin distinguir tildes ni mayúsculas (todas las palabras).
+  const palabras = sinTildes(buscar).split(/\s+/).filter(Boolean)
+  const filas = (datos ?? [])
+    .filter((e) => {
+      const texto = sinTildes([e.concepto_texto, e.detalle, e.persona, e.usuario].filter(Boolean).join(' '))
+      return palabras.every((p) => texto.includes(p))
+    })
+    .sort((a, b) => a.concepto.localeCompare(b.concepto) || a.fecha_hora.localeCompare(b.fecha_hora))
   const columnas: Columna<Egreso>[] = [
-    { titulo: 'Concepto', valor: (f) => f.concepto_texto, soloCsv: true },
+    { titulo: 'Concepto', valor: (f) => f.concepto_texto, soloExcel: true },
     { titulo: 'Fecha', valor: (f) => fechaHora(f.fecha_hora) },
     { titulo: 'Persona', valor: (f) => f.persona },
     { titulo: 'Detalle', valor: (f) => f.estado === 'ANULADO' ? `${f.detalle ?? ''} (ANULADO: ${f.motivo_anulacion})` : f.detalle, clase: 'obs' },
@@ -174,6 +187,11 @@ export function ReporteEgresos() {
   return (
     <PaginaReporte titulo="Egresos por concepto" ayuda="Gastos, adelantos a profesores y devoluciones a socios"
       filtros={<>
+        <div className="buscador buscador-reporte">
+          <span className="lupa" aria-hidden>⌕</span>
+          <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar en el detalle o la persona…"
+            aria-label="Buscar egresos" onKeyDown={(e) => e.key === 'Escape' && setBuscar('')} />
+        </div>
         <RangoFechas valor={rango} onChange={setRango} />
         <select className="chip" value={concepto} onChange={(e) => setConcepto(e.target.value)} aria-label="Concepto">
           <option value="">Todos los conceptos</option>
@@ -183,11 +201,11 @@ export function ReporteEgresos() {
         </select>
         <label className="check-linea"><input type="checkbox" checked={anulados} onChange={(e) => setAnulados(e.target.checked)} /> Ver anulados</label>
       </>}
-      onCsv={() => csvDe('egresos', columnas, filas)} error={error} cargando={cargando}>
-      <Hoja titulo="Egresos de caja por concepto" detalle={`${textoRango(rango)}${anulados ? ' · los anulados no suman' : ''}`}>
+      onExcel={() => excelDe('egresos', 'Egresos', columnas, filas)} error={error} cargando={cargando}>
+      <Hoja titulo="Egresos de caja por concepto" detalle={`${textoRango(rango)}${buscar.trim() ? ` · con «${buscar.trim()}»` : ''}${anulados ? ' · los anulados no suman' : ''}`}>
         {filas.length ? <TablaReporte columnas={columnas} filas={filas} clave={(f) => f.id} grupo={(f) => f.concepto_texto}
           cuenta={(f) => f.estado === 'VIGENTE'} claseFila={(f) => (f.estado === 'ANULADO' ? 'tachado' : '')} textoTotal="Total de egresos" />
-          : !cargando && <p className="vacio">No hay egresos en esas fechas.</p>}
+          : !cargando && <p className="vacio">{buscar.trim() ? `No hay egresos con «${buscar.trim()}» en esas fechas.` : 'No hay egresos en esas fechas.'}</p>}
       </Hoja>
     </PaginaReporte>
   )

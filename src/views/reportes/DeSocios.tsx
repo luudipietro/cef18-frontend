@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MESES, dni, estadoSeguro, nombrePeriodo } from '../../utils/formato'
 import {
-  Hoja, PaginaReporte, RangoFechas, SelectorCategoria, TablaReporte, csvDe, rangoInicial, textoRango, useDatos,
+  Hoja, PaginaReporte, RangoFechas, SelectorCategoria, TablaReporte, excelDe, rangoInicial, textoRango, useDatos,
   type Columna, type Rango,
 } from './comun'
 
@@ -24,15 +24,21 @@ export function ReporteSeguros() {
     { titulo: 'Nombre', valor: (f) => f.nombre },
     { titulo: 'DNI', valor: (f) => f.dni, mostrar: (f) => dni(f.dni) },
     { titulo: 'Nacimiento', valor: (f) => f.fecha_nacimiento, tipo: 'fecha' },
-    { titulo: 'Género', valor: (f) => f.genero, soloCsv: true },
     { titulo: 'Categoría', valor: (f) => f.categoria },
     { titulo: 'Modalidad', valor: (f) => f.modalidad },
     { titulo: 'Estado', valor: (f) => f.estado_seguro },
-    { titulo: 'Comprobante', valor: (f) => f.comprobante, soloCsv: true },
   ]
+  // Para la aseguradora: solo los datos de la persona, ordenados por apellido.
+  const columnasExcel: Columna<Asegurado>[] = [
+    { titulo: 'Apellido', valor: (f) => f.apellido.toUpperCase() },
+    { titulo: 'Nombre', valor: (f) => f.nombre },
+    { titulo: 'DNI', valor: (f) => f.dni, tipo: 'numero' },
+    { titulo: 'Nacimiento', valor: (f) => f.fecha_nacimiento, tipo: 'fecha' },
+  ]
+  const alfabetico = [...filas].sort((a, b) => a.apellido.localeCompare(b.apellido, 'es') || a.nombre.localeCompare(b.nombre, 'es'))
   return (
     <PaginaReporte titulo="Seguros para la aseguradora" ayuda="Socios que pagaron el seguro (pago único o la 1ª cuota) en el rango elegido"
-      filtros={<RangoFechas valor={rango} onChange={setRango} />} onCsv={() => csvDe('seguros', columnas, filas)}
+      filtros={<RangoFechas valor={rango} onChange={setRango} />} onExcel={() => excelDe('asegurados', 'Asegurados', columnasExcel, alfabetico)}
       error={error} cargando={cargando}>
       <Hoja titulo="Socios asegurados" detalle={`${textoRango(rango)} · con el seguro en cuotas figuran al pagar la 1ª`}
         derecha={<h1>{filas.length}</h1>} horizontal>
@@ -64,7 +70,7 @@ export function ReporteDeudores() {
     { categoria_id: categoria || null, minimo_cuotas: minimo })
   const filas = datos?.filas ?? []
   const columnas: Columna<Deudor>[] = [
-    { titulo: 'Categoría', valor: (f) => f.categoria, soloCsv: true },
+    { titulo: 'Categoría', valor: (f) => f.categoria, soloExcel: true },
     { titulo: 'Socio', valor: (f) => `${f.apellido.toUpperCase()}, ${f.nombre}` },
     { titulo: 'DNI', valor: (f) => f.dni, mostrar: (f) => dni(f.dni) },
     { titulo: 'Adulto responsable', valor: (f) => f.adulto_nombre },
@@ -84,7 +90,7 @@ export function ReporteDeudores() {
           <button key={v} className={`chip${minimo === v ? ' on' : ''}`} onClick={() => setMinimo(Number(v))}>{t}</button>
         ))}
       </>}
-      onCsv={() => csvDe('deudores', columnas, filas)} error={error} cargando={cargando}>
+      onExcel={() => excelDe('deudores', 'Deudores', columnas, filas)} error={error} cargando={cargando}>
       <Hoja titulo="Deudores" detalle={`Cuotas hasta ${corte} y seguros impagos · socios activos${minimo ? ` · ${minimo} cuotas o más` : ''}`}
         derecha={<h1>{filas.length}</h1>} horizontal>
         {filas.length ? (
@@ -118,7 +124,7 @@ export function ReportePlanilla() {
     mostrar: (f) => <span className={`marca-${f.temporada[i]}`}>{MARCA[f.temporada[i]]}</span>,
   }))
   const columnas: Columna<SocioPlanilla>[] = [
-    { titulo: 'Categoría', valor: (f) => f.categoria, soloCsv: true },
+    { titulo: 'Categoría', valor: (f) => f.categoria, soloExcel: true },
     { titulo: 'Socio', valor: (f) => `${f.apellido.toUpperCase()}, ${f.nombre}` },
     { titulo: 'DNI', valor: (f) => f.dni, mostrar: (f) => dni(f.dni) },
     ...meses,
@@ -133,7 +139,7 @@ export function ReportePlanilla() {
           {[anioActual - 1, anioActual, anioActual + 1].map((a) => <option key={a} value={a}>Temporada {a}</option>)}
         </select>
       </>}
-      onCsv={() => csvDe(`planilla_${anio}`, columnas, filas)} error={error} cargando={cargando}>
+      onExcel={() => excelDe(`planilla_${anio}`, `Temporada ${anio}`, columnas, filas)} error={error} cargando={cargando}>
       {porCategoria.map(([cat, lista]) => (
         <Hoja key={cat} titulo={`Planilla de la categoría · temporada ${anio}`}
           detalle={lista[0].profesores.length ? `Profesores: ${lista[0].profesores.join(' · ')}` : 'Sin profesor asignado'}

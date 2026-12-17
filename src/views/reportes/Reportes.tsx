@@ -39,7 +39,7 @@ export function Reportes() {
     <section className="pagina">
       <div className="titulo-fila">
         <h1>Reportes</h1>
-        <p className="ayuda">Se ven en pantalla, se imprimen o guardan como PDF (Ctrl P) y se descargan en CSV para Excel</p>
+        <p className="ayuda">Se ven en pantalla, se imprimen o guardan como PDF (Ctrl P) y se descargan en Excel</p>
       </div>
       {grupos.map((g) => (
         <section key={g} className="reportes-grupo">

@@ -717,10 +717,16 @@ a.btn-salir { text-decoration: none; }
   .planilla-reporte.salto:last-of-type { break-after: auto; }
   .tabla-reporte { font-size: 9.5pt; }
   .tabla-reporte th, .tabla-reporte td { padding: 4px 6px; }
-  /* Cada categoría entera en una hoja si entra; el total, solo al final (no al pie de cada hoja). */
-  .tabla-reporte tbody { break-inside: avoid; }
+  /* Las tablas se cortan entre hojas donde haga falta (pedir que una categoría entera no se corte dejaba la
+     primera hoja vacía cuando no entraba). El título de cada categoría no queda solo al pie de una hoja y el total
+     va solo al final, no al pie de cada hoja. */
+  .tabla-reporte tbody { break-inside: auto; }
   .tabla-reporte tfoot { display: table-row-group; }
-  .tabla-reporte tr.grupo { break-after: avoid; }
+  .tabla-reporte tr.grupo { break-after: avoid; break-inside: avoid; }
+  .tabla-reporte tr.subtotal { break-before: avoid; }
   .tabla-reporte tr { break-inside: avoid; }
   .tabla-reporte thead { display: table-header-group; }
 }
+.buscador-reporte { flex: 0 1 340px; height: 42px; padding: 0 14px; border-width: 1.5px; gap: 8px; }
+.buscador-reporte .lupa { font-size: 18px; }
+.buscador-reporte input { font-size: 15px; }

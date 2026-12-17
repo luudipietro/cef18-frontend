@@ -5,7 +5,7 @@ import type { Categoria } from '../../api/tipos'
 import escudo from '../../assets/escudo-negro.png'
 import { useSesion } from '../../auth/AuthContext'
 import { CampoFecha } from '../../components/Campos'
-import { descargarCsv, type Celda } from '../../utils/csv'
+import { descargarExcel, type ValorCelda } from '../../utils/excel'
 import { dinero2, fecha, fechaHora, hoyISO, nombrePeriodo, sumarDias } from '../../utils/formato'
 
 /* Piezas comunes de los reportes: datos, filtros, hoja imprimible, tabla con subtotales y CSV. */
@@ -35,18 +35,18 @@ export function useDatos<T>(ruta: string | null, params: Record<string, string |
 
 export interface Columna<T> {
   titulo: string
-  valor: (f: T) => Celda
+  valor: (f: T) => ValorCelda
   /** Cómo se ve en pantalla e impreso (por defecto, según el tipo). */
   mostrar?: (f: T) => ReactNode
   tipo?: 'texto' | 'dinero' | 'numero' | 'fecha'
   /** Se suma en los subtotales y en el total. */
   total?: boolean
-  /** Solo va en el CSV (por ejemplo, la categoría cuando la tabla ya está agrupada por categoría). */
-  soloCsv?: boolean
+  /** Solo va en el Excel (por ejemplo, la categoría cuando la tabla ya está agrupada por categoría). */
+  soloExcel?: boolean
   clase?: string
 }
 
-const formatear = (v: Celda, tipo: Columna<unknown>['tipo']) => {
+const formatear = (v: ValorCelda, tipo: Columna<unknown>['tipo']) => {
   if (v === null || v === undefined || v === '') return ''
   if (tipo === 'dinero') return dinero2(Number(v))
   if (tipo === 'fecha') return fecha(String(v))
@@ -71,7 +71,7 @@ interface PropsTabla<T> {
 
 export function TablaReporte<T>({ columnas, filas, clave, grupo, tituloGrupo, cuenta = () => true, claseFila,
   alClic, textoTotal = 'Total' }: PropsTabla<T>) {
-  const visibles = columnas.filter((c) => !c.soloCsv)
+  const visibles = columnas.filter((c) => !c.soloExcel)
   const conTotal = visibles.some((c) => c.total)
   const grupos = useMemo(() => {
     const m = new Map<string, T[]>()
@@ -124,9 +124,10 @@ export function TablaReporte<T>({ columnas, filas, clave, grupo, tituloGrupo, cu
   )
 }
 
-/** Descarga las filas tal como se ven (con las columnas solo para el CSV). */
-export function csvDe<T>(nombre: string, columnas: Columna<T>[], filas: T[]) {
-  descargarCsv(`${nombre}_${hoyISO()}`, columnas.map((c) => c.titulo), filas.map((f) => columnas.map((c) => c.valor(f))))
+/** Descarga las filas en una planilla de Excel (con las columnas que solo van en el Excel). */
+export function excelDe<T>(nombre: string, hojaNombre: string, columnas: Columna<T>[], filas: T[]) {
+  descargarExcel(`${nombre}_${hoyISO()}`, hojaNombre, columnas.map((c) => ({ titulo: c.titulo, tipo: c.tipo })),
+    filas.map((f) => columnas.map((c) => c.valor(f))))
 }
 
 // ---------------------------------------------------------------- página y hoja
@@ -157,8 +158,8 @@ export function Hoja({ titulo, detalle, derecha, horizontal, salto, children }: 
   )
 }
 
-export function PaginaReporte({ titulo, ayuda, filtros, onCsv, error, cargando, children }: {
-  titulo: string; ayuda: string; filtros?: ReactNode; onCsv?: () => void; error?: string; cargando?: boolean; children: ReactNode
+export function PaginaReporte({ titulo, ayuda, filtros, onExcel, error, cargando, children }: {
+  titulo: string; ayuda: string; filtros?: ReactNode; onExcel?: () => void; error?: string; cargando?: boolean; children: ReactNode
 }) {
   return (
     <section className="pagina reporte">
@@ -171,7 +172,7 @@ export function PaginaReporte({ titulo, ayuda, filtros, onCsv, error, cargando, 
         <div className="filtros">{filtros}</div>
         <div className="acciones">
           {cargando && <span className="suave">cargando…</span>}
-          {onCsv && <button className="btn-secundario" onClick={onCsv}>Descargar CSV</button>}
+          {onExcel && <button className="btn-secundario" onClick={onExcel}>Descargar Excel</button>}
           <button className="btn-secundario" onClick={() => window.print()}>Imprimir / PDF <kbd>Ctrl P</kbd></button>
         </div>
       </div>
@@ -190,18 +191,25 @@ const lunes = (iso: string) => {
 
 export interface Rango { desde: string; hasta: string }
 
-export function rangoInicial(tipo: 'semana' | 'mes'): Rango {
+export function rangoInicial(tipo: 'semana' | 'mes' | 'anio'): Rango {
   const hoy = hoyISO()
-  return { desde: tipo === 'semana' ? lunes(hoy) : `${hoy.slice(0, 8)}01`, hasta: hoy }
+  const desde = tipo === 'semana' ? lunes(hoy) : tipo === 'mes' ? `${hoy.slice(0, 8)}01` : `${hoy.slice(0, 4)}-01-01`
+  return { desde, hasta: hoy }
 }
 
-/** Desde / hasta con atajos: esta semana, la anterior, este mes y el anterior. */
-export function RangoFechas({ valor, onChange }: { valor: Rango; onChange: (r: Rango) => void }) {
+/** Desde / hasta con atajos: esta semana, la anterior, este mes y el anterior (o este año y el anterior). */
+export function RangoFechas({ valor, onChange, anual = false }: { valor: Rango; onChange: (r: Rango) => void; anual?: boolean }) {
   const hoy = hoyISO()
   const lun = lunes(hoy)
   const primero = `${hoy.slice(0, 8)}01`
   const finMesPasado = sumarDias(primero, -1)
-  const atajos: [string, Rango][] = [
+  const anio = Number(hoy.slice(0, 4))
+  const atajos: [string, Rango][] = anual ? [
+    ['Este mes', { desde: primero, hasta: hoy }],
+    ['Mes pasado', { desde: `${finMesPasado.slice(0, 8)}01`, hasta: finMesPasado }],
+    ['Este año', { desde: `${anio}-01-01`, hasta: hoy }],
+    ['Año pasado', { desde: `${anio - 1}-01-01`, hasta: `${anio - 1}-12-31` }],
+  ] : [
     ['Esta semana', { desde: lun, hasta: hoy }],
     ['Semana pasada', { desde: sumarDias(lun, -7), hasta: sumarDias(lun, -1) }],
     ['Este mes', { desde: primero, hasta: hoy }],
@@ -220,36 +228,29 @@ export function RangoFechas({ valor, onChange }: { valor: Rango; onChange: (r: R
 
 export const textoRango = (r: Rango) => (r.desde === r.hasta ? `Del ${fecha(r.desde)}` : `Del ${fecha(r.desde)} al ${fecha(r.hasta)}`)
 
-export interface Periodo { clave: string; desde: string; hasta: string; estado: 'CERRADA' | 'BORRADOR' | 'EN_CURSO' }
+export interface Periodo { clave: string; desde: string; hasta: string; estado: 'CERRADA' | 'BORRADOR' | 'EN_CURSO' | 'MES' | 'RANGO' }
 
-export const textoPeriodo = (p: Periodo) => `${nombrePeriodo(p.clave)} (${fecha(p.desde).slice(0, 5)} al ${fecha(p.hasta).slice(0, 5)})`
+/** Encabezado de la columna de un período: el mes (de la liquidación o calendario) o, si es todo junto, «Total». */
+export const nombreColumna = (p: Periodo) => (p.clave === 'total' ? 'Total del rango' : nombrePeriodo(p.clave))
 
-/** Elige un rango de períodos de cierre (meses de liquidación). Vacío = los últimos seis. */
-export function SelectorPeriodos({ valor, onChange }: { valor: { desde: string; hasta: string }; onChange: (v: { desde: string; hasta: string }) => void }) {
-  const { datos } = useDatos<Periodo[]>('/reportes/periodos')
-  const periodos = datos ?? []
-  const opciones = (
-    <>{periodos.map((p) => <option key={p.clave} value={p.clave}>{textoPeriodo(p)}{p.estado === 'EN_CURSO' ? ' · en curso' : ''}</option>)}</>
-  )
+export const textoPeriodo = (p: Periodo) =>
+  `${nombreColumna(p)} (${fecha(p.desde).slice(0, 5)} al ${fecha(p.hasta).slice(0, 5)})${p.estado === 'EN_CURSO' ? ' · en curso' : ''}`
+
+export type Agrupar = 'cierre' | 'mes' | 'total'
+export const TEXTO_AGRUPAR: Record<Agrupar, string> = { cierre: 'Por período de cierre', mes: 'Por mes', total: 'Todo junto' }
+
+/** Cómo se arman las columnas: períodos de cierre de liquidación, meses calendario o una sola con todo el rango. */
+export function SelectorAgrupar({ valor, onChange }: { valor: Agrupar; onChange: (v: Agrupar) => void }) {
   return (
-    <>
-      <button className={`chip${!valor.desde && !valor.hasta ? ' on' : ''}`} onClick={() => onChange({ desde: '', hasta: '' })}>Últimos 6</button>
-      <label className="rango">Desde
-        <select className="chip" value={valor.desde} onChange={(e) => onChange({ ...valor, desde: e.target.value })} aria-label="Desde el período">
-          <option value="">—</option>{opciones}
-        </select>
-      </label>
-      <label className="rango">Hasta
-        <select className="chip" value={valor.hasta} onChange={(e) => onChange({ ...valor, hasta: e.target.value })} aria-label="Hasta el período">
-          <option value="">—</option>{opciones}
-        </select>
-      </label>
-    </>
+    <select className="chip" value={valor} onChange={(e) => onChange(e.target.value as Agrupar)} aria-label="Agrupar"
+      title="Período de cierre: del día siguiente a un cierre de liquidación hasta el próximo">
+      {(Object.keys(TEXTO_AGRUPAR) as Agrupar[]).map((k) => <option key={k} value={k}>{TEXTO_AGRUPAR[k]}</option>)}
+    </select>
   )
 }
 
 export function SelectorCategoria({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
-  const { datos } = useDatos<Categoria[]>('/catalogos/categorias')
+  const { datos } = useDatos<Categoria[]>('/categorias')
   return (
     <select className="chip" value={valor} onChange={(e) => onChange(e.target.value)} aria-label="Categoría">
       <option value="">Todas las categorías</option>
