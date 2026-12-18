@@ -9,7 +9,7 @@ import { CampoMes } from '../components/Campos'
 import { Confirmacion } from '../components/Confirmacion'
 import { Recibo, calcularTotales, problemaFecha, montosDePago, type Descuento, type FechaCobro, type Pago } from '../components/Recibo'
 import { LeyendaTemporada, Temporada } from '../components/Temporada'
-import { centavos, dinero, dni, escribiendo, estadoSeguro, fechaHora, iniciales } from '../utils/formato'
+import { centavos, dinero, dni, edad, escribiendo, estadoSeguro, fecha, fechaHora, iniciales } from '../utils/formato'
 
 /** Mes siguiente a la última cuota vigente (las anuladas no cuentan). */
 function siguientePeriodo(cargos: Cargo[]): string {
@@ -194,6 +194,7 @@ export function Cobro() {
             <div className="carnet-grande-datos">
               <h2>{s.apellido.toUpperCase()}, {s.nombre}</h2>
               <p>DNI {dni(s.dni)} · {s.categoria.nombre} · Arancel {s.arancel.nombre} · Seguro {s.modalidad_seguro === 'UNICO' ? 'pago único' : 'en cuotas'}</p>
+              <p>{s.fecha_nacimiento ? `Nacimiento ${fecha(s.fecha_nacimiento)} · ${edad(s.fecha_nacimiento)} años` : 'Sin fecha de nacimiento cargada'}</p>
               <p>{s.adulto_nombre ? `Adulto: ${s.adulto_nombre}` : 'Sin adulto responsable cargado'}{s.adulto_telefono ? ` · ${s.adulto_telefono}` : ''}</p>
             </div>
             <button className="carnet-editar fijo" onClick={() => navegar(`/socios/${s.id}`)} title="Ver / editar ficha">✎</button>

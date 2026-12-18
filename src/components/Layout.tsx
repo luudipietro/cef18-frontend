@@ -11,6 +11,7 @@ const DORSALES = [
   { num: '2', nombre: 'Cobros', ruta: '/cobros', prefijos: ['/cobros', '/comprobante'] },
   { num: '3', nombre: 'Profes', ruta: '/profes', prefijos: ['/profes'] },
   { num: '4', nombre: 'Caja', ruta: '/caja', prefijos: ['/caja'] },
+  { num: '5', nombre: 'Reportes', ruta: '/reportes', prefijos: ['/reportes'] },
 ]
 
 function Reloj() {
@@ -29,7 +30,7 @@ export function Layout() {
   const navegar = useNavigate()
 
   // Atajos con Alt: funcionan aunque el cursor esté en un campo de texto.
-  // (Ctrl+N y Ctrl+1…4 los reserva el navegador para ventanas y pestañas.)
+  // (Ctrl+N y Ctrl+1…5 los reserva el navegador para ventanas y pestañas.)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!e.altKey || e.ctrlKey || e.metaKey) return
@@ -58,7 +59,7 @@ export function Layout() {
               </Link>
             )
           })}
-          <span className="atajos">Alt + 1 · 2 · 3 · 4</span>
+          <span className="atajos">Alt + 1 · 2 · 3 · 4 · 5</span>
         </nav>
         <div className="barra-usuario">
           <div>
