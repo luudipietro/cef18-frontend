@@ -50,6 +50,7 @@ export function ReporteCuotas() {
   )
 }
 
+interface AdelantosProfesor { profesor: string; valores: Valor[] }
 interface LiqHistorica { id: number; clave: string; desde: string; hasta: string; total: number; adelantos: number; neto: number }
 
 /** 5.5 · Lo liquidado a profesores por categoría en las liquidaciones cerradas entre dos fechas (día de cierre). */
@@ -57,9 +58,21 @@ export function ReporteLiquidaciones() {
   const navegar = useNavigate()
   const [rango, setRango] = useState<Rango>(() => rangoInicial('anio'))
   const [ver, setVer] = useState<'cantidad' | 'importe'>('importe')
-  const { datos, error, cargando } = useDatos<{ liquidaciones: LiqHistorica[]; filas: FilaCategoria[] }>('/reportes/liquidaciones', { ...rango })
+  const { datos, error, cargando } = useDatos<{ liquidaciones: LiqHistorica[]; filas: FilaCategoria[]; adelantos: AdelantosProfesor[] }>('/reportes/liquidaciones', { ...rango })
   const liqs = datos?.liquidaciones ?? []
-  const columnas = columnasMatriz(liqs.map((l) => nombrePeriodo(l.clave)), ver)
+  const titulosLiq = liqs.map((l) => nombrePeriodo(l.clave))
+  const columnas = columnasMatriz(titulosLiq, ver)
+  // Adelantos por profesor: siempre en importe (la cantidad de adelantos va entre paréntesis si hubo más de uno)
+  const columnasAdelantos: Columna<AdelantosProfesor>[] = [
+    { titulo: 'Profesor', valor: (f) => f.profesor },
+    ...titulosLiq.map((t, i): Columna<AdelantosProfesor> => ({
+      titulo: t, valor: (f) => f.valores[i].importe, tipo: 'dinero', total: true,
+      mostrar: (f) => f.valores[i].importe ? <>{f.valores[i].cantidad > 1 && <small className="suave">({f.valores[i].cantidad}) </small>}{dinero2(f.valores[i].importe)}</> : '',
+    })),
+    ...(titulosLiq.length > 1
+      ? [{ titulo: 'Total', valor: (f: AdelantosProfesor) => f.valores.reduce((s, v) => s + v.importe, 0), tipo: 'dinero', total: true, clase: 'fuerte' } as Columna<AdelantosProfesor>]
+      : []),
+  ]
   const columnasResumen: Columna<LiqHistorica>[] = [
     { titulo: 'Liquidación', valor: (l) => nombrePeriodo(l.clave) },
     { titulo: 'Cuotas cobradas', valor: (l) => `${fecha(l.desde)} al ${fecha(l.hasta)}` },
@@ -76,6 +89,10 @@ export function ReporteLiquidaciones() {
           <TablaReporte columnas={columnas} filas={datos!.filas} clave={(f) => f.categoria} />
           <h3 className="planilla-subtitulo">Totales por liquidación</h3>
           <TablaReporte columnas={columnasResumen} filas={liqs} clave={(l) => l.id} alClic={(l) => navegar(`/profes/liquidaciones/${l.id}`)} />
+          <h3 className="planilla-subtitulo">Adelantos descontados por profesor</h3>
+          {datos!.adelantos.length
+            ? <TablaReporte columnas={columnasAdelantos} filas={datos!.adelantos} clave={(f) => f.profesor} textoTotal="Total de adelantos" />
+            : <p className="suave">No se descontaron adelantos en estas liquidaciones.</p>}
         </> : !cargando && <p className="vacio">No hay liquidaciones cerradas con el día de cierre en esas fechas.</p>}
       </Hoja>
     </PaginaReporte>
