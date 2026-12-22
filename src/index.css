@@ -1043,3 +1043,55 @@ a.btn-salir { text-decoration: none; }
   .selector-ver { margin-left: 0; flex-wrap: wrap; }
   .buscador-reporte { flex: 1 1 100%; }
 }
+
+/* ---------- Reportes y liquidación en pantallas chicas ---------- */
+.aviso-desliza, .liq-movil { display: none; }
+@media screen and (max-width: 1100px) {
+  /* Reportes: si la tabla no entra, la primera columna queda fija al deslizar y se avisa que se desliza */
+  .marco-reporte { overflow-x: auto; overscroll-behavior-x: contain; }
+  .aviso-desliza {
+    display: block; margin: 12px 0 0; padding: 8px 12px; border-radius: 8px;
+    background: var(--amarillo-suave); color: var(--tinta); font-size: 14px;
+  }
+  .tabla-reporte thead th:first-child,
+  .tabla-reporte tbody tr:not(.grupo) td:first-child:is(:not([colspan]), [colspan="1"]),
+  .tabla-reporte tfoot td:first-child:is(:not([colspan]), [colspan="1"]) {
+    position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 #bbb;
+  }
+  .tabla-reporte .pegado { position: sticky; left: 0; display: inline-block; }
+  /* el nombre del subtotal no puede quedar fijo (ocupa varias columnas): el fondo gris lo distingue de un socio al deslizar */
+  .tabla-reporte tr.subtotal td, .tabla-reporte tfoot tr.total td { background: var(--fondo); }
+}
+@media screen and (max-width: 760px) {
+  .tabla-reporte tbody tr:not(.grupo) td:first-child:is(:not([colspan]), [colspan="1"]) { white-space: normal; }
+
+  /* Liquidación: tarjetas por categoría en lugar de la hoja (que sigue siendo la que se imprime) */
+  .liq-movil { display: block; }
+  .liq-papel { display: none; }
+  .liq-tarjeta {
+    background: #fff; border: 1.5px solid var(--gris); border-left: 8px solid var(--amarillo); border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 10px;
+  }
+  .liq-tarjeta p { margin: 4px 0 0; font-size: 14px; }
+  .liq-cabeza { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .liq-cabeza > strong:first-child { font-family: var(--display); font-size: 20px; color: var(--azul); }
+  .liq-cabeza .mono { font-size: 16px; white-space: nowrap; }
+  .liq-resumen { border-left-color: var(--azul); }
+  .liq-resumen.anulada { border-left-color: var(--rojo); }
+  .liq-resumen.anulada .liq-monto strong { text-decoration: line-through; color: var(--suave); }
+  .liq-monto { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; }
+  .liq-monto strong { font-family: var(--mono); font-size: 18px; }
+  .liq-neto { border-top: 1.5px solid var(--tinta); padding-top: 8px; }
+  .liq-neto span { font-weight: 700; }
+  .liq-neto strong { font-size: 22px; }
+  .liq-lineas { list-style: none; margin: 10px 0 0; padding: 0; }
+  .liq-lineas li {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 12px; align-items: baseline;
+    padding: 7px 0; border-top: 1px solid var(--gris); font-size: 15px;
+  }
+  .liq-lineas li .mono { white-space: nowrap; }
+  .liq-lineas li small { grid-column: 1 / -1; font-size: 13px; }
+  .liq-pie-cat { text-align: right; }
+  .liq-datos { font-size: 13px; padding: 4px 2px 12px; }
+  .liq-datos p { margin: 2px 0; }
+}

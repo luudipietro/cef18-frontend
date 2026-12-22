@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../api/client'
 import type { Categoria } from '../../api/tipos'
@@ -87,7 +87,7 @@ export function TablaReporte<T>({ columnas, filas, clave, grupo, tituloGrupo, cu
     const primera = visibles.findIndex((c) => c.total)
     return (
       <tr className={clase}>
-        <td colSpan={Math.max(primera, 1)}>{texto}</td>
+        <td colSpan={Math.max(primera, 1)}><span className="pegado">{texto}</span></td>
         {visibles.slice(Math.max(primera, 1)).map((c, i) => (
           <td key={i} className={esNumero(c as Columna<never>) ? 'mono' : ''}>
             {c.total ? formatear(sumables.reduce((s, f) => s + Number(c.valor(f) ?? 0), 0), c.tipo) : ''}
@@ -97,7 +97,23 @@ export function TablaReporte<T>({ columnas, filas, clave, grupo, tituloGrupo, cu
     )
   }
 
+  // En el celular la tabla puede no entrar en la hoja: se desliza dentro de su marco (la primera columna queda fija) y se avisa.
+  const marco = useRef<HTMLDivElement>(null)
+  const [ancha, setAncha] = useState(false)
+  useEffect(() => {
+    const m = marco.current
+    if (!m) return
+    const medir = () => setAncha(m.scrollWidth > m.clientWidth + 4)
+    const observador = new ResizeObserver(medir)
+    observador.observe(m)
+    if (m.firstElementChild) observador.observe(m.firstElementChild)
+    return () => observador.disconnect()
+  }, [])
+
   return (
+    <>
+    {ancha && <p className="aviso-desliza no-imprimir" aria-hidden>Deslizá la tabla hacia la izquierda para ver todas las columnas →</p>}
+    <div className="marco-reporte" ref={marco}>
     <table className="comp-tabla tabla-reporte">
       <thead>
         <tr>{visibles.map((c) => <th key={c.titulo} className={`${esNumero(c as Columna<never>) ? 'num' : 'txt'} ${c.clase ?? ''}`}>{c.titulo}</th>)}</tr>
@@ -105,7 +121,7 @@ export function TablaReporte<T>({ columnas, filas, clave, grupo, tituloGrupo, cu
       {grupos.map(([g, lista]) => (
         <tbody key={g || 'todas'}>
           {grupo && (
-            <tr className="grupo"><td colSpan={visibles.length}>{tituloGrupo ? tituloGrupo(g, lista) : g}</td></tr>
+            <tr className="grupo"><td colSpan={visibles.length}><span className="pegado">{tituloGrupo ? tituloGrupo(g, lista) : g}</span></td></tr>
           )}
           {lista.map((f) => (
             <tr key={clave(f)} className={`${claseFila?.(f) ?? ''}${alClic ? ' clic' : ''}`} onClick={alClic && (() => alClic(f))}>
@@ -121,6 +137,8 @@ export function TablaReporte<T>({ columnas, filas, clave, grupo, tituloGrupo, cu
       ))}
       {conTotal && filas.length > 0 && <tfoot>{fila_total(filas, textoTotal, 'total')}</tfoot>}
     </table>
+    </div>
+    </>
   )
 }
 

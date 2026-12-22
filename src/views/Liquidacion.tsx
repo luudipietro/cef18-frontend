@@ -147,7 +147,70 @@ export function Liquidacion() {
         <ul className="advertencias no-imprimir">{l.advertencias.map((a) => <li key={a}>{a}</li>)}</ul>
       )}
 
-      <article className={`comprobante planilla${anulada ? ' anulado' : ''}`}>
+      {/* En el celular: una tarjeta por categoría en lugar de la hoja (la hoja sigue siendo la que se imprime) */}
+      <div className="liq-movil no-imprimir">
+        <div className={`liq-tarjeta liq-resumen${anulada ? ' anulada' : ''}`}>
+          <div className="liq-cabeza">
+            <strong>{nombrePeriodo(l.periodo).toUpperCase()}</strong>
+            <span className={`badge ${ESTADO_LIQ[l.estado].clase}`}>{ESTADO_LIQ[l.estado].texto}</span>
+          </div>
+          <p className="suave">Cuotas cobradas del {fecha(l.fecha_desde)} al {fecha(l.fecha_hasta)} · {l.cantidad_cuotas} cuotas</p>
+          <div className="liq-monto"><span>Total</span><strong>$ {dinero2(l.total)}</strong></div>
+          {l.adelantos.length > 0 && <>
+            <div className="liq-monto"><span>Adelantos</span><strong>− $ {dinero2(l.total_adelantos)}</strong></div>
+            <div className="liq-monto liq-neto"><span>Neto a pagar</span><strong>$ {dinero2(l.neto)}</strong></div>
+          </>}
+        </div>
+        {l.categorias.length === 0 && <p className="vacio">No hay cuotas pagadas para liquidar hasta el día de cierre.</p>}
+        {l.categorias.map((c) => (
+          <div key={c.categoria_id} className="liq-tarjeta">
+            <div className="liq-cabeza">
+              <strong>{c.categoria}</strong>
+              <strong className="mono">$ {dinero2(c.importe)}</strong>
+            </div>
+            <p className={c.profesores.length ? 'suave' : 'rojo'}>
+              {c.profesores.length ? c.profesores.join(' · ') : 'Sin profesor asignado'}
+            </p>
+            <ul className="liq-lineas">
+              {c.lineas.map((x) => (
+                <li key={x.arancel_id}>
+                  <span>{x.arancel}</span>
+                  <span className="mono suave">{x.cantidad_cuotas} × {dinero2(x.monto_unitario)}</span>
+                  <span className="mono">{dinero2(x.importe)}</span>
+                  {x.descuento > 0 && <small className="suave">Bruto {dinero2(x.importe_bruto)} − descuentos {dinero2(x.descuento)}</small>}
+                </li>
+              ))}
+            </ul>
+            <p className="suave liq-pie-cat">{c.cantidad_cuotas} cuota{c.cantidad_cuotas === 1 ? '' : 's'}</p>
+          </div>
+        ))}
+        {l.adelantos.length > 0 && (
+          <div className="liq-tarjeta">
+            <div className="liq-cabeza">
+              <strong>Adelantos a descontar</strong>
+              <strong className="mono">− $ {dinero2(l.total_adelantos)}</strong>
+            </div>
+            <p className="suave">{l.estado === 'CERRADA' ? 'Descontados en esta liquidación' : 'Entregados por caja hasta el día de cierre'}</p>
+            <ul className="liq-lineas">
+              {l.adelantos.map((a) => (
+                <li key={a.id}>
+                  <span>{a.profesor}</span>
+                  <span className="suave">{fecha(a.fecha_hora)}</span>
+                  <span className="mono">− {dinero2(a.monto)}</span>
+                  {a.detalle && <small className="suave">{a.detalle}</small>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="liq-datos suave">
+          {hayDescuentos && <p>Sin descuentos sería $ {dinero2(bruto)}. Cada cuota con descuento se paga en proporción a lo cobrado.</p>}
+          <p>Generada por {l.generada_por} el {fechaHora(l.fecha_generacion)}</p>
+          {l.cerrada_por && <p>Cerrada por {l.cerrada_por} el {fechaHora(l.fecha_cierre!)}</p>}
+        </div>
+      </div>
+
+      <article className={`comprobante planilla liq-papel${anulada ? ' anulado' : ''}`}>
         {anulada && <div className="sello-anulado" aria-hidden>ANULADA</div>}
         {borrador && <div className="sello-anulado sello-borrador" aria-hidden>BORRADOR</div>}
         <header>
