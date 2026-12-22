@@ -176,6 +176,17 @@ export function Cobro() {
     } catch (e) { setError((e as Error).message) }
   }
 
+  // En el celular el recibo queda debajo de los cargos: mientras el botón COBRAR no se ve, una barra abajo muestra el total
+  const [cobrarVisible, setCobrarVisible] = useState(true)
+  const hayRecibo = !!ec && cobrador
+  useEffect(() => {
+    const boton = hayRecibo ? document.querySelector('.recibo .btn-cobrar') : null
+    if (!boton) return
+    const observador = new IntersectionObserver((e) => setCobrarVisible(e[0].isIntersecting))
+    observador.observe(boton)
+    return () => observador.disconnect()
+  }, [hayRecibo])
+
   if (!ec) return <section className="pagina">{error ? <div className="error">{error}</div> : <p className="vacio">Cargando…</p>}</section>
   const s = ec.socio
   const seguro = estadoSeguro(ec.seguro_pagadas, ec.seguro_cuotas)
@@ -259,6 +270,7 @@ export function Cobro() {
         {ec.cobros.length > 0 && (
           <details className="historial">
             <summary>Últimos cobros ({ec.cobros.length})</summary>
+            <div className="desliza">
             <table className="tabla-historial">
               <thead>
                 <tr><th>Comprobante</th><th>Fecha y hora</th><th>Concepto</th><th className="derecha">Importe</th><th>Estado</th><th aria-label="Acciones" /></tr>
@@ -277,11 +289,13 @@ export function Cobro() {
                 ))}
               </tbody>
             </table>
+            </div>
           </details>
         )}
         {devoluciones.length > 0 && (
           <details className="historial">
             <summary>Devoluciones ({devoluciones.length})</summary>
+            <div className="desliza">
             <table className="tabla-historial">
               <thead><tr><th>Fecha y hora</th><th>Motivo</th><th className="derecha">Importe</th><th>Estado</th></tr></thead>
               <tbody>
@@ -294,6 +308,7 @@ export function Cobro() {
                 ))}
               </tbody>
             </table>
+            </div>
           </details>
         )}
       </div>
@@ -310,6 +325,13 @@ export function Cobro() {
         <aside className="recibo"><div className="recibo-papel"><p className="recibo-vacio">Tu rol permite consultar el estado de cuenta, pero no registrar cobros.</p></div></aside>
       )}
 
+      {cobrador && lineas.length > 0 && !cobrarVisible && (
+        <div className="cobro-flotante no-imprimir">
+          <span><small>{lineas.length} cargo{lineas.length === 1 ? '' : 's'}</small><strong>{dinero(total)}</strong></span>
+          <button className="btn-principal" onClick={() => document.querySelector('.recibo')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+            IR A COBRAR ↓</button>
+        </div>
+      )}
       {abriendoCaja && (
         <AbrirCaja explicacion="Para cobrar en efectivo, primero abrí la caja de hoy con el fondo con que arranca. Después sigue el cobro."
           onCancelar={() => setAbriendoCaja(false)}

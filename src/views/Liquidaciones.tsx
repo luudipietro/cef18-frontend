@@ -78,7 +78,8 @@ export function Liquidaciones() {
       {error && <div className="error" role="alert">{error}</div>}
 
       {lista.length === 0 ? <p className="vacio">Todavía no hay liquidaciones.</p> : (
-        <table className="lista-socios">
+        <div className="desliza">
+          <table className="lista-socios">
           <thead>
             <tr><th>Período</th><th>Cuotas cobradas del</th><th>Estado</th><th className="derecha">Cuotas</th>
               <th className="derecha">Total</th><th>Generada por</th></tr>
@@ -96,6 +97,7 @@ export function Liquidaciones() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
       {nueva && <NuevaLiquidacion lista={lista} onCancelar={() => setNueva(false)}
         onListo={(l) => navegar(`/profes/liquidaciones/${l.id}`)} />}

@@ -143,7 +143,8 @@ export function Montos() {
             <h2 className="etiqueta-display">Cuota social por arancel</h2>
             <button className="btn-secundario" onClick={() => setDialogo({ tipo: 'arancel' })}>+ Nuevo arancel</button>
           </div>
-          <table className="lista-socios">
+          <div className="desliza">
+            <table className="lista-socios">
             <thead>
               <tr><th>Arancel</th><th className="derecha">Cuota social</th><th className="derecha">Para el profesor</th>
                 <th className="derecha">Socios activos</th><th className="derecha">Cuotas pendientes</th><th>Estado</th><th aria-label="Acciones" /></tr>
@@ -162,6 +163,7 @@ export function Montos() {
               ))}
             </tbody>
           </table>
+          </div>
           <p className="nota">Al cambiar el monto de una cuota, las cuotas <strong>pendientes</strong> de ese arancel se
             actualizan (las anteriores quedan anuladas con el motivo). Las pagadas y las que tienen pagos parciales no
             cambian.</p>

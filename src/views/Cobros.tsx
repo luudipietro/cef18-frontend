@@ -5,6 +5,7 @@ import type { CobroResumen } from '../api/tipos'
 import { useSesion } from '../auth/AuthContext'
 import { CampoFecha } from '../components/Campos'
 import { dinero, fechaHora, hoyISO, sumarDias } from '../utils/formato'
+import { esTactil } from '../utils/pantalla'
 
 type Estado = '' | 'VIGENTE' | 'ANULADO'
 
@@ -79,7 +80,7 @@ export function Cobros() {
       <div className="buscador-fila">
         <div className="buscador">
           <span className="lupa" aria-hidden>⌕</span>
-          <input ref={input} autoFocus value={q} placeholder="Apellido, DNI o Nº de comprobante…" aria-label="Buscar cobro"
+          <input ref={input} autoFocus={!esTactil()} value={q} placeholder="Apellido, DNI o Nº de comprobante…" aria-label="Buscar cobro"
             onChange={(e) => filtrar({ q: e.target.value })} onKeyDown={onTecla} />
           <span className="buscador-info">{cargando ? 'buscando…' : `${cobros.length} cobro${cobros.length === 1 ? '' : 's'}`}</span>
         </div>
@@ -105,7 +106,8 @@ export function Cobros() {
       {error && <div className="error" role="alert">{error}</div>}
 
       {cobros.length > 0 ? (
-        <table className="lista-socios tabla-cobros">
+        <div className="desliza">
+          <table className="lista-socios tabla-cobros">
           <thead>
             <tr><th>Comprobante</th><th>Fecha y hora</th><th>Socio</th><th>Concepto</th><th>Forma de pago</th>
               <th className="derecha">Importe</th><th>Estado</th><th>Atendió</th></tr>
@@ -137,6 +139,7 @@ export function Cobros() {
             </tr>
           </tfoot>
         </table>
+        </div>
       ) : !cargando && <div className="vacio">{q ? `No hay cobros que coincidan con «${q}».` : 'No hay cobros entre esas fechas.'}</div>}
     </section>
   )

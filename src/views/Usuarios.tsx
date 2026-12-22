@@ -145,7 +145,8 @@ export function Usuarios() {
       {aviso && <div className="aviso" role="status">{aviso} <button className="enlace" onClick={() => setAviso('')}>✕</button></div>}
       {error && <div className="error" role="alert">{error}</div>}
 
-      <table className="lista-socios tabla-usuarios">
+      <div className="desliza">
+        <table className="lista-socios tabla-usuarios">
         <thead>
           <tr><th>Usuario</th><th>Apellido y nombre</th><th>DNI</th><th>Rol</th><th>Estado</th><th aria-label="Acciones" /></tr>
         </thead>
@@ -170,6 +171,7 @@ export function Usuarios() {
           ))}
         </tbody>
       </table>
+      </div>
 
       {dialogo?.tipo === 'nuevo' && <FormUsuario onCancelar={() => setDialogo(null)} onListo={() => listo('Usuario creado.')} />}
       {dialogo?.tipo === 'editar' && <FormUsuario u={dialogo.u} onCancelar={() => setDialogo(null)} onListo={() => listo('Cambios guardados.')} />}

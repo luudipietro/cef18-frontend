@@ -62,7 +62,8 @@ function Categorias({ p, categorias, onCambio, onCerrar }: {
     <Confirmacion titulo={`Categorías de ${p.apellido.toUpperCase()}, ${p.nombre}`} textoConfirmar="LISTO" onConfirmar={onCerrar}
       onCancelar={onCerrar} enfocarBoton={false} ancho>
       {p.asignaciones.length === 0 ? <p className="suave">Todavía no dirige ninguna categoría.</p> : (
-        <table className="tabla-historial">
+        <div className="desliza">
+          <table className="tabla-historial">
           <thead><tr><th>Categoría</th><th>Desde</th><th>Hasta</th><th /></tr></thead>
           <tbody>
             {p.asignaciones.map((a) => (
@@ -77,6 +78,7 @@ function Categorias({ p, categorias, onCambio, onCerrar }: {
             ))}
           </tbody>
         </table>
+        </div>
       )}
       <div className="asignar-fila">
         <label className="campo">Asignar categoría
@@ -136,7 +138,8 @@ export function Profesores() {
       <div className="profes-grilla">
         <div>
           {profesores.length === 0 ? <p className="vacio">Todavía no hay profesores cargados.</p> : (
-            <table className="lista-socios tabla-usuarios">
+            <div className="desliza">
+              <table className="lista-socios tabla-usuarios">
               <thead><tr><th>Apellido y nombre</th><th>DNI</th><th>Celular</th><th>Categorías que dirige</th>{admin && <th aria-label="Acciones" />}</tr></thead>
               <tbody>
                 {profesores.map((p) => (
@@ -157,6 +160,7 @@ export function Profesores() {
                 ))}
               </tbody>
             </table>
+            </div>
           )}
           {sinProfesor.length > 0 && (
             <p className="nota">Sin profesor asignado: {sinProfesor.map((c) => c.nombre).join(', ')}. Igual se liquidan: la

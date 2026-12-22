@@ -732,3 +732,366 @@ a.btn-salir { text-decoration: none; }
 .buscador-reporte { flex: 0 1 340px; height: 42px; padding: 0 14px; border-width: 1.5px; gap: 8px; }
 .buscador-reporte .lupa { font-size: 18px; }
 .buscador-reporte input { font-size: 15px; }
+
+/* =====================================================================================================
+   Celular y tablet. Todo va en @media screen: la impresión (ticket de 80 mm, hojas A4) no cambia, y en
+   escritorio (más de 1100 px con mouse) tampoco: los elementos nuevos quedan ocultos o sin efecto.
+   ===================================================================================================== */
+.barra-derecha { display: contents; }
+.menu-boton, .barra-escudo-movil, .cobro-flotante { display: none; }
+
+/* ---------- Tablet (y ventanas angostas): dorsales compactos y el usuario en un menú ---------- */
+@media screen and (max-width: 1100px) {
+  body { min-height: 100dvh; }
+  .barra { padding: 10px 16px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); gap: 10px; }
+  .dorsales { gap: 8px; }
+  .dorsal { gap: 8px; padding: 6px 14px 6px 10px; min-height: 48px; }
+  .dorsal-num { font-size: 28px; }
+  .dorsal-nombre { font-size: 13px; }
+  .barra-derecha { display: block; position: relative; }
+  .menu-boton {
+    display: flex; align-items: center; gap: 8px; min-height: 48px; min-width: 48px; padding: 0 12px; border-radius: 9px;
+    background: var(--azul-2); border: 1.5px solid #3a4c8a; color: #fff; font-size: 20px; line-height: 1;
+  }
+  .menu-boton[aria-expanded=true] { border-color: var(--amarillo); }
+  .menu-iniciales { font-family: var(--display); font-weight: 700; color: var(--amarillo); font-size: 17px; letter-spacing: .04em; }
+  .barra-usuario {
+    display: none; position: absolute; right: 0; top: calc(100% + 12px); z-index: 40; width: min(300px, calc(100vw - 24px));
+    flex-direction: column; align-items: stretch; gap: 10px; text-align: left; background: var(--azul);
+    border: 2px solid var(--amarillo); border-radius: 14px; padding: 16px; box-shadow: 0 18px 40px rgba(0, 0, 0, .35);
+  }
+  .barra-usuario.abierto { display: flex; animation: aparecer .12s ease-out; }
+  .barra-usuario-datos { padding: 0 2px 8px; border-bottom: 1px solid #3a4c8a; }
+  .usuario-nombre { font-size: 16px; }
+  .barra-usuario .btn-salir { display: flex; align-items: center; min-height: 48px; padding: 10px 14px; font-size: 16px; }
+  .barra-usuario .barra-escudo { display: none; }
+  .contenido { padding: 20px 20px 40px; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+  .login { min-height: 100dvh; }
+  /* Tablas de pantalla: se deslizan de costado dentro de su caja, la página no */
+  .desliza { overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; max-width: 100%; }
+  .desliza > table { min-width: 640px; }
+  .desliza > .tabla-historial { min-width: 560px; }
+  .panel-caja { position: static; }
+  .grilla-carnets { grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); }
+  .tabla-socios .temporada.compacta { min-width: 150px; }
+  .tabla-socios .badge, .tabla-cobros .badge { white-space: nowrap; }
+  /* Las grillas de una columna no se estiran por una tabla ancha: la tabla se desliza dentro de su caja */
+  .cobro, .montos-grilla, .profes-grilla, .caja-grilla { grid-template-columns: minmax(0, 1fr); }
+  /* Hojas imprimibles en pantalla: si una tabla no entra, se desliza dentro de la hoja */
+  .comprobante { overflow-x: auto; overscroll-behavior-x: contain; }
+  .cobro-flotante {
+    display: flex; position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 25;
+    align-items: center; justify-content: space-between; gap: 12px; background: var(--azul); color: #fff;
+    border: 2px solid var(--amarillo); border-radius: 14px; padding: 8px 8px 8px 16px; box-shadow: 0 12px 30px rgba(0, 0, 0, .3);
+    animation: aparecer .15s ease-out;
+  }
+  .cobro-flotante span { display: flex; flex-direction: column; line-height: 1.1; }
+  .cobro-flotante small { color: #9fb0e0; font-size: 13px; }
+  .cobro-flotante strong { font-family: var(--display); color: var(--amarillo); font-size: 24px; font-weight: 400; white-space: nowrap; }
+  .cobro-flotante .btn-principal { white-space: nowrap; }
+  .cobro-flotante .btn-principal { min-height: 48px; }
+  .cobro { padding-bottom: 72px; }
+}
+
+/* ---------- Táctil: objetivos de 44–48 px, campos de 16 px (iOS no hace zoom), sin pistas de teclado ---------- */
+@media screen and (max-width: 760px), screen and (pointer: coarse) {
+  input:not([type=checkbox]):not([type=radio]):not([type=date]), select, textarea { font-size: 16px !important; }
+  input[type=radio], input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--azul); vertical-align: -5px; }
+  kbd, .atajos { display: none; }
+  * { -webkit-tap-highlight-color: rgba(253, 224, 54, .35); }
+  .btn-principal, .btn-secundario, .btn-pildora, .btn-peligro, .chip, .btn-salir { min-height: 44px; }
+  .btn-principal:active:not(:disabled), .btn-secundario:active:not(:disabled), .chip:active, .dorsal:active, .concepto:active { transform: scale(.97); }
+  .dorsal:hover, .carnet-mini-cuerpo:hover, .reporte-tarjeta:hover { transform: none; }
+  .selector-vista button { min-height: 44px; padding: 9px 16px; }
+  .enlace { min-height: 44px; min-width: 44px; padding: 8px 10px; }
+  .mov-caja a { display: inline-block; padding: 6px 0; }
+  .enlace.chico { min-height: 32px; padding: 6px 0; }
+  .titulo-fila .enlace.volver { display: inline-flex; align-items: center; padding-left: 0; }
+  .opciones { gap: 22px; }
+  .opciones label, .check-linea { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+  /* Fecha: el botón del calendario ocupa todo el alto del campo */
+  .campo-fecha-boton { top: 0; bottom: 0; right: 0; transform: none; width: 44px; padding: 0; font-size: 20px; }
+  .campo-fecha input[type=text] { padding-right: 46px; }
+  .rango .campo-fecha input[type=text] { padding-right: 46px; min-height: 44px; }
+  .nav-dia .campo-fecha input[type=text], .generar-cuota select, .panel-descuento input, .panel-descuento select,
+  .panel-fecha input, .pago-fila select { min-height: 44px; }
+  .campo input, .campo select { min-height: 48px; }
+  .buscador-reporte { height: 48px; }
+  /* Tarjeta del socio: el lápiz siempre visible y tocable */
+  .carnet-editar { opacity: 1; top: auto; bottom: 10px; right: 10px; width: 44px; height: 44px; font-size: 18px; }
+  .carnet-editar.fijo { width: 44px; height: 44px; }
+  .carnet-mini-pie { padding-right: 52px; min-height: 44px; }
+  .carnet-accion { display: none; }
+  .check { width: 34px; height: 34px; border-radius: 8px; font-size: 18px; }
+  .cargo { grid-template-columns: 40px 1fr auto 130px auto; }
+  .cargo .monto, .pago-fila .monto { min-height: 44px; }
+  .monto-auto { min-height: 44px; display: flex; align-items: center; justify-content: flex-end; }
+  .sugerencias button { min-height: 44px; }
+  .selector-rol label { min-height: 56px; }
+}
+
+/* ---------- Celular ---------- */
+@media screen and (max-width: 760px) {
+  /* Barra superior: escudo y menú; los dorsales pasan a una barra fija abajo, al alcance del pulgar */
+  .barra {
+    padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top));
+    padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); border-bottom-width: 4px;
+  }
+  .barra-escudo-movil { display: block; height: 44px; order: -1; }
+  .dorsales {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px; background: var(--azul); border-top: 4px solid var(--amarillo);
+    padding: 6px max(6px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+    box-shadow: 0 -6px 18px rgba(0, 0, 0, .18);
+  }
+  .dorsal { flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px 5px; min-height: 56px; border-radius: 9px; min-width: 0; }
+  .dorsal-num { font-size: 24px; }
+  .dorsal-nombre { font-size: 10.5px; letter-spacing: .03em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .contenido { padding: 16px 14px calc(96px + env(safe-area-inset-bottom)); padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+  .cobro-flotante { bottom: calc(80px + env(safe-area-inset-bottom)); left: 10px; right: 10px; }
+  .cobro-flotante .btn-principal { padding: 10px 14px; font-size: 14px; }
+
+  .titulo-fila { gap: 6px 12px; margin-bottom: 12px; }
+  .titulo-fila h1, .proximamente h1 { font-size: 27px; }
+  .ayuda { font-size: 14.5px; }
+  .fila-entre { flex-wrap: wrap; }
+  .fila-derecha { flex-wrap: wrap; }
+  .proximamente { flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px 0; }
+  .dorsal-gigante { font-size: 120px; -webkit-text-stroke-width: 4px; }
+
+  /* Login */
+  .login { padding: 16px; padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .login-tarjeta { padding: 26px 22px 20px; }
+  .login-escudo { height: 130px; }
+
+  /* Búsqueda y filtros */
+  .buscador { flex: 1 1 100%; height: 52px; padding: 0 16px; gap: 8px; }
+  .buscador input { font-size: 17px !important; min-width: 0; }
+  .buscador-info { font-size: 12.5px; }
+  .buscador-fila > .chip, .buscador-fila > select.chip { flex: 1 1 auto; }
+  .grilla-carnets { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .carnet-mini-cuerpo { padding: 14px 14px 12px; }
+  .temporada { max-width: none; }
+  .leyenda { gap: 6px 14px; }
+
+  /* Lista de socios e historial de cobros: cada fila es una tarjeta */
+  .desliza > .tabla-socios, .desliza > .tabla-cobros { min-width: 0; }
+  .tabla-socios, .tabla-socios tbody, .tabla-cobros, .tabla-cobros tbody, .tabla-cobros tfoot { display: block; }
+  .tabla-socios thead, .tabla-cobros thead { display: none; }
+  .tabla-socios tr, .tabla-cobros tr {
+    position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; background: #fff;
+    border: 1.5px solid var(--gris); border-left: 8px solid var(--amarillo); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px;
+  }
+  .tabla-socios td, .tabla-cobros td,
+  .tabla-socios td:first-child, .tabla-cobros td:first-child, .tabla-socios td:last-child, .tabla-cobros td:last-child {
+    display: block; background: none; border: none; border-radius: 0; padding: 0;
+  }
+  .tabla-socios tr.foco, .tabla-cobros tr.foco { border-color: var(--azul); border-left-color: var(--amarillo); background: #fffbe0; }
+  .tabla-socios tr.foco td, .tabla-cobros tr.foco td { background: none; }
+  .tabla-socios tr.sin-seguro, .tabla-socios tr.sin-seguro.foco { border-left-color: var(--rojo); background: #fff8f7; }
+  .tabla-socios tr.sin-seguro td { background: none; }
+  .tabla-socios tr.baja, .tabla-cobros tr.baja { opacity: .7; }
+  .tabla-socios tr.baja td, .tabla-cobros tr.baja td { opacity: 1; }
+  /* Socios: Nº · nombre / DNI · categoría · arancel / temporada / estado; el lápiz arriba a la derecha */
+  .tabla-socios tr { padding-right: 56px; }
+  .tabla-socios td.numero { font-size: 18px; }
+  .tabla-socios td.nombre { flex: 1 1 60%; min-width: 0; }
+  .tabla-socios td:nth-child(3), .tabla-socios td:nth-child(4), .tabla-socios td:nth-child(5) { color: var(--suave); font-size: 14px; }
+  .tabla-socios td:nth-child(3)::after, .tabla-socios td:nth-child(4)::after { content: ' ·'; }
+  .tabla-socios td:nth-child(6) { flex: 1 1 100%; margin: 4px 0 2px; }
+  .tabla-socios td:nth-child(6) .temporada.compacta { max-width: none; gap: 4px; }
+  .tabla-socios td:nth-child(8) { position: absolute; top: 6px; right: 6px; }
+  .tabla-socios td:nth-child(8) .enlace { width: 44px; height: 44px; font-size: 18px; }
+  /* Cobros: socio e importe / comprobante y fecha / concepto, forma de pago, estado y quién atendió */
+  .tabla-cobros td:nth-child(3) { order: 1; flex: 1 1 55%; min-width: 0; }
+  .tabla-cobros td:nth-child(6) { order: 2; margin-left: auto; font-size: 18px; }
+  .tabla-cobros td:nth-child(1) { order: 3; font-size: 13px; color: var(--suave); }
+  .tabla-cobros td:nth-child(2) { order: 4; font-size: 13px; color: var(--suave); }
+  .tabla-cobros td:nth-child(4) { order: 5; flex: 1 1 100%; }
+  .tabla-cobros td:nth-child(5) { order: 6; color: var(--suave); font-size: 14px; }
+  .tabla-cobros td:nth-child(7) { order: 7; margin-left: auto; }
+  .tabla-cobros td:nth-child(8) { order: 8; flex: 1 1 100%; font-size: 13px; }
+  .tabla-cobros td:nth-child(8)::before { content: 'Atendió: '; }
+  .tabla-cobros tfoot tr { background: var(--amarillo-suave); border-left-color: var(--azul); }
+  .tabla-cobros tfoot td:first-child { flex: 1 1 100%; }
+  .tabla-cobros tfoot td:nth-child(2) { margin-left: auto; font-size: 20px; }
+  .filtros-fecha .fila-derecha { gap: 8px; }
+  .rango { flex: 1 1 100%; justify-content: space-between; }
+  .rango .campo-fecha { flex: 1; max-width: 220px; }
+  .rango .campo-fecha input[type=text] { width: 100%; }
+  .filtros-fecha > .btn-principal { width: 100%; }
+
+  /* Formularios en una columna */
+  .formulario fieldset { padding: 12px 14px 16px; gap: 12px; }
+  .campo, .campo.corto, .campo.largo { flex: 1 1 100%; }
+  .acciones > button, .acciones > a { flex: 1 1 auto; }
+  .formulario .acciones .btn-principal { flex: 1 1 100%; order: -1; padding: 14px; font-size: 17px; }
+
+  /* Pantalla de cobro */
+  .cobro { gap: 18px; }
+  .carnet-grande header { padding: 10px 14px; }
+  .carnet-grande header strong { font-size: 24px; }
+  .carnet-grande-cuerpo { gap: 12px; padding: 14px 14px 4px; }
+  .avatar { width: 56px; height: 56px; font-size: 21px; }
+  .carnet-grande-datos { min-width: 0; }
+  .carnet-grande-datos h2 { font-size: 20px; }
+  .carnet-grande-datos p { font-size: 14.5px; }
+  .carnet-grande-temporada { padding: 8px 14px 14px; }
+  .temporada.grande { gap: 4px; }
+  .subtitulo { font-size: 19px; }
+  .subtitulo small { display: none; }
+  .deuda-total { margin-top: 0; }
+  .cargo {
+    grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "check detalle monto" "check estado anular";
+    gap: 2px 10px; padding: 10px 10px 10px 8px;
+  }
+  .cargo > :nth-child(1) { grid-area: check; }
+  .cargo > :nth-child(2) { grid-area: detalle; }
+  .cargo > :nth-child(3) { grid-area: estado; }
+  .cargo > :nth-child(4) { grid-area: monto; }
+  .cargo > :nth-child(5) { grid-area: anular; justify-self: end; }
+  .cargo .monto { width: 120px; }
+  .cargo .enlace.rojo { min-height: 36px; padding: 4px 0 4px 10px; }
+  .generar-cuota { flex-wrap: wrap; border-radius: 14px; padding: 10px 12px; }
+  .generar-cuota label { flex: 1 1 100%; flex-wrap: wrap; }
+  .historial { margin-top: 16px; }
+  .historial summary { min-height: 44px; display: flex; align-items: center; }
+  .recibo-papel { padding: 24px 16px 22px; }
+  .recibo-cabeza img { height: 46px; }
+  .recibo-titulo { font-size: 19px; }
+  .recibo-total strong { font-size: 36px; }
+  .pago-fila { grid-template-columns: minmax(0, 1fr) 128px 34px; }
+  .panel-descuento label.flex { flex: 1 1 100%; }
+  .panel-descuento input[type=number] { width: 80px; }
+  .panel-fecha .campo-fecha input[type=text] { width: 150px; }
+  .btn-cobrar { font-size: 24px; padding: 16px; }
+
+  /* Diálogos: ocupan el ancho y se desplazan si no entran */
+  .modal-fondo { align-items: end; padding: 10px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .modal, .modal.ancho { width: 100%; max-height: calc(100dvh - 20px); overflow-y: auto; padding: 20px 18px 18px; border-radius: 16px; }
+  .modal h2 { font-size: 23px; }
+  .modal .acciones > * { flex: 1 1 130px; }
+  .form-modal { grid-template-columns: 1fr; }
+  .selector-rol { grid-template-columns: 1fr; }
+  .modal-total strong { font-size: 28px; }
+
+  /* Hojas imprimibles vistas en pantalla (comprobante, liquidación, planillas y reportes): más angostas y, si la
+     tabla no entra, se desliza de costado dentro de la hoja */
+  .comprobante { padding: 0 14px 18px; }
+  .comprobante header { flex-wrap: wrap; gap: 10px 14px; padding: 16px 0 14px; position: sticky; left: 0; }
+  .comprobante header img { height: 64px; }
+  .comp-club { flex: 1 1 0; min-width: 0; }
+  .comp-club h2 { font-size: 18px; }
+  .comp-numero { flex: 1 1 100%; text-align: left; }
+  .comp-numero h1 { font-size: 28px; }
+  .comp-datos { grid-template-columns: 92px 1fr; position: sticky; left: 0; }
+  .comp-tabla th, .comp-tabla td { padding: 8px 8px; }
+  .comp-pie { flex-wrap: wrap; position: sticky; left: 0; }
+  .comp-total { gap: 20px; padding: 10px 14px; }
+  .comp-total strong { font-size: 24px; }
+  .sello-anulado { font-size: 64px; }
+  .planilla-reporte { padding: 0 12px 16px; }
+  .planilla-reporte header img { height: 56px; }
+  .planilla-reporte .comp-numero h1 { font-size: 24px; }
+  .planilla-cat-titulo { flex-wrap: wrap; gap: 4px 12px; position: sticky; left: 0; }
+  .leyenda-planilla, .planilla-profes, .periodos-detalle, .comp-letras, .comp-legal, .comp-nota { position: sticky; left: 0; }
+  .tabla-reporte { min-width: max-content; }
+  .comprobante .comp-tabla:not(.tabla-reporte) { min-width: 100%; }
+  .duplicado-a4 { padding: 8mm 14px 6mm; }
+  .comprobante-pagina .acciones { gap: 8px; }
+  .ok-grande { flex: 1 1 100%; }
+  .fila-formato { margin: 0 0 12px; }
+  .titulo-liq { flex: 1 1 100%; font-size: 21px; }
+
+  /* Profesores, montos y usuarios */
+  .subnav { flex-wrap: wrap; }
+  .subnav .chip { display: inline-flex; align-items: center; }
+  .asignar-fila { flex-wrap: wrap; }
+  .asignar-fila > * { flex: 1 1 100%; }
+  .modal-cuerpo .asignar-fila > .campo { flex: 1 1 100%; }
+  .modal .desliza > .tabla-historial { min-width: 0; }
+  .acciones-fila { gap: 2px; }
+
+  /* Caja diaria */
+  .caja .titulo-fila { align-items: flex-start; }
+  .nav-dia { flex-wrap: wrap; flex: 1 1 100%; }
+  .nav-dia .campo-fecha { width: auto; flex: 1 1 140px; }
+  .nav-dia .btn-secundario { min-width: 48px; }
+  .marcador { gap: 8px; padding: 10px; border-radius: 14px; }
+  .marcador-celda { padding: 8px 10px; min-width: 0; }
+  .marcador-celda span { font-size: 12px; }
+  .marcador-celda strong { font-size: 21px; }
+  .linea-tiempo { padding-left: 16px; }
+  .mov { gap: 8px; align-items: flex-start; }
+  .mov::before { left: -25px; top: 14px; }
+  .mov-hora { width: 42px; font-size: 13px; padding-top: 12px; }
+  .mov-caja { flex-wrap: wrap; padding: 8px 10px; min-width: 0; gap: 4px 10px; }
+  .mov-caja > span:first-child { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
+  .mov-acciones { margin-left: auto; }
+  .mov-acciones .enlace { padding-right: 0; }
+  .conceptos-egreso { grid-template-columns: 1fr; }
+  .arqueo-fila input { width: 140px; }
+  .cobros-dia-titulo .subnav { gap: 6px; }
+
+  /* Reportes */
+  .reportes-grilla { grid-template-columns: minmax(0, 1fr); }
+  .filtros-reporte { align-items: stretch; }
+  .filtros-reporte .filtros, .filtros-reporte .acciones { flex: 1 1 100%; }
+  .filtros-reporte .acciones { justify-content: stretch; }
+  .filtros-reporte .acciones > .btn-secundario { flex: 1 1 140px; }
+  .filtros-reporte .filtros > select.chip { flex: 1 1 100%; }
+  .selector-ver { margin-left: 0; flex-wrap: wrap; }
+  .buscador-reporte { flex: 1 1 100%; }
+}
+
+/* ---------- Reportes y liquidación en pantallas chicas ---------- */
+.aviso-desliza, .liq-movil { display: none; }
+@media screen and (max-width: 1100px) {
+  /* Reportes: si la tabla no entra, la primera columna queda fija al deslizar y se avisa que se desliza */
+  .marco-reporte { overflow-x: auto; overscroll-behavior-x: contain; }
+  .aviso-desliza {
+    display: block; margin: 12px 0 0; padding: 8px 12px; border-radius: 8px;
+    background: var(--amarillo-suave); color: var(--tinta); font-size: 14px;
+  }
+  .tabla-reporte thead th:first-child,
+  .tabla-reporte tbody tr:not(.grupo) td:first-child:is(:not([colspan]), [colspan="1"]),
+  .tabla-reporte tfoot td:first-child:is(:not([colspan]), [colspan="1"]) {
+    position: sticky; left: 0; z-index: 1; background: #fff; box-shadow: 1px 0 0 #bbb;
+  }
+  .tabla-reporte .pegado { position: sticky; left: 0; display: inline-block; }
+  /* el nombre del subtotal no puede quedar fijo (ocupa varias columnas): el fondo gris lo distingue de un socio al deslizar */
+  .tabla-reporte tr.subtotal td, .tabla-reporte tfoot tr.total td { background: var(--fondo); }
+}
+@media screen and (max-width: 760px) {
+  .tabla-reporte tbody tr:not(.grupo) td:first-child:is(:not([colspan]), [colspan="1"]) { white-space: normal; }
+
+  /* Liquidación: tarjetas por categoría en lugar de la hoja (que sigue siendo la que se imprime) */
+  .liq-movil { display: block; }
+  .liq-papel { display: none; }
+  .liq-tarjeta {
+    background: #fff; border: 1.5px solid var(--gris); border-left: 8px solid var(--amarillo); border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 10px;
+  }
+  .liq-tarjeta p { margin: 4px 0 0; font-size: 14px; }
+  .liq-cabeza { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .liq-cabeza > strong:first-child { font-family: var(--display); font-size: 20px; color: var(--azul); }
+  .liq-cabeza .mono { font-size: 16px; white-space: nowrap; }
+  .liq-resumen { border-left-color: var(--azul); }
+  .liq-resumen.anulada { border-left-color: var(--rojo); }
+  .liq-resumen.anulada .liq-monto strong { text-decoration: line-through; color: var(--suave); }
+  .liq-monto { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px; }
+  .liq-monto strong { font-family: var(--mono); font-size: 18px; }
+  .liq-neto { border-top: 1.5px solid var(--tinta); padding-top: 8px; }
+  .liq-neto span { font-weight: 700; }
+  .liq-neto strong { font-size: 22px; }
+  .liq-lineas { list-style: none; margin: 10px 0 0; padding: 0; }
+  .liq-lineas li {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 12px; align-items: baseline;
+    padding: 7px 0; border-top: 1px solid var(--gris); font-size: 15px;
+  }
+  .liq-lineas li .mono { white-space: nowrap; }
+  .liq-lineas li small { grid-column: 1 / -1; font-size: 13px; }
+  .liq-pie-cat { text-align: right; }
+  .liq-datos { font-size: 13px; padding: 4px 2px 12px; }
+  .liq-datos p { margin: 2px 0; }
+}
