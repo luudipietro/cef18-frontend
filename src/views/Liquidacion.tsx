@@ -249,7 +249,8 @@ export function Liquidacion() {
                   <h3>{c.categoria} <small>{deCat.length} cuota{deCat.length === 1 ? '' : 's'} · $ {dinero2(importe)}</small></h3>
                   <button className="btn-secundario" onClick={() => imprimirSocios(c.categoria_id)}>Imprimir / PDF</button>
                 </div>
-                <table className="tabla-historial">
+                <div className="desliza">
+                  <table className="tabla-historial">
                   <thead>
                     <tr><th>Socio</th><th>Tipo de cuota</th><th>Mes</th><th className="derecha">Valor</th>
                       <th className="derecha">Cobrado</th><th>Último cobro</th><th className="derecha">Al profesor</th></tr>
@@ -267,6 +268,7 @@ export function Liquidacion() {
                     ))}
                   </tbody>
                 </table>
+                </div>
               </section>
             )
           })}

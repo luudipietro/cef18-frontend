@@ -464,7 +464,7 @@ export function Caja() {
             </div>
           )}
         </div>
-        {c.cobros.length ? <TablaCobros c={c} orden={orden} /> : <p className="vacio">No hubo cobros este día.</p>}
+        {c.cobros.length ? <div className="desliza"><TablaCobros c={c} orden={orden} /></div> : <p className="vacio">No hubo cobros este día.</p>}
       </div>
 
       <Planilla c={c} orden={orden} />

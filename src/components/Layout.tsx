@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import escudo from '../assets/escudo.png'
 import { useSesion } from '../auth/AuthContext'
@@ -28,6 +28,20 @@ export function Layout() {
   const { usuario, salir, puede } = useSesion()
   const { pathname } = useLocation()
   const navegar = useNavigate()
+  // En pantallas angostas los datos del usuario, Montos, Usuarios y Salir van en un menú desplegable
+  // (se guarda en qué página se abrió: al cambiar de página queda cerrado)
+  const [menuEn, setMenuEn] = useState<string | null>(null)
+  const menu = menuEn === pathname
+  const setMenu = (abrir: boolean) => setMenuEn(abrir ? pathname : null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!menu) return
+    const fuera = (e: PointerEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenuEn(null) }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); setMenuEn(null) } }
+    document.addEventListener('pointerdown', fuera)
+    window.addEventListener('keydown', esc, true)
+    return () => { document.removeEventListener('pointerdown', fuera); window.removeEventListener('keydown', esc, true) }
+  }, [menu])
 
   // Atajos con Alt: funcionan aunque el cursor esté en un campo de texto.
   // (Ctrl+N y Ctrl+1…5 los reserva el navegador para ventanas y pestañas.)
@@ -61,8 +75,14 @@ export function Layout() {
           })}
           <span className="atajos">Alt + 1 · 2 · 3 · 4 · 5</span>
         </nav>
-        <div className="barra-usuario">
-          <div>
+        <div className="barra-derecha" ref={menuRef}>
+        <button className="menu-boton" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-controls="menu-usuario"
+          aria-label="Menú del usuario">
+          <span className="menu-iniciales" aria-hidden>{usuario?.nombre_completo.split(/[ ,]+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('')}</span>
+          <span aria-hidden>{menu ? '✕' : '☰'}</span>
+        </button>
+        <div className={`barra-usuario${menu ? ' abierto' : ''}`} id="menu-usuario">
+          <div className="barra-usuario-datos">
             <div className="usuario-nombre">{usuario && ROLES[usuario.rol]}: {usuario?.nombre_completo}</div>
             <Reloj />
           </div>
@@ -79,6 +99,8 @@ export function Layout() {
           <button className="btn-salir" onClick={salir} title="Cerrar sesión">Salir</button>
           <img src={escudo} alt="Escudo CEF 18" className="barra-escudo" />
         </div>
+        </div>
+        <img src={escudo} alt="" className="barra-escudo-movil" />
       </header>
       <main className="contenido">
         <Outlet />

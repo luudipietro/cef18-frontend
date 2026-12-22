@@ -8,6 +8,7 @@ import { CampoMes } from '../components/Campos'
 import { Confirmacion } from '../components/Confirmacion'
 import { LeyendaTemporada, Temporada } from '../components/Temporada'
 import { MESES, dinero, dni, estadoSeguro, hoyISO } from '../utils/formato'
+import { esTactil } from '../utils/pantalla'
 
 type Vista = 'carnets' | 'lista'
 type Orden = 'apellido' | 'categoria' | 'numero'
@@ -146,7 +147,7 @@ export function Socios() {
       <div className="buscador-fila">
         <div className="buscador">
           <span className="lupa" aria-hidden>⌕</span>
-          <input ref={input} autoFocus value={q} placeholder="Apellido o DNI…" aria-label="Buscar socio"
+          <input ref={input} autoFocus={!esTactil()} value={q} placeholder="Apellido o DNI…" aria-label="Buscar socio"
             onChange={(e) => setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })}
             onKeyDown={onTeclaBuscador} />
           <span className="buscador-info">{cargando ? 'buscando…' : `${resultados.length} resultado${resultados.length === 1 ? '' : 's'}`}</span>
@@ -184,7 +185,8 @@ export function Socios() {
           ))}
         </div>
       ) : resultados.length > 0 && (
-        <table className="lista-socios">
+        <div className="desliza">
+          <table className="lista-socios tabla-socios">
           <thead>
             <tr><th>Nº</th><th>Socio</th><th>DNI</th><th>Categoría</th><th>Arancel</th><th>Cuotas {new Date().getFullYear()}</th><th>Estado</th><th aria-label="Acciones" /></tr>
           </thead>
@@ -204,6 +206,7 @@ export function Socios() {
             ))}
           </tbody>
         </table>
+        </div>
       )}
       {hayMas && <div ref={fin} className="vacio">Mostrando {visibles} de {resultados.length}…</div>}
       {generando && <GenerarCuotas onCerrar={() => { setGenerando(false); setRecarga((r) => r + 1) }} />}

@@ -167,13 +167,13 @@ export function SocioForm() {
             </select>
           </label>
           {campo('direccion', 'Dirección', { ancho: 'largo' })}
-          {campo('telefono', 'Celular del jugador')}
-          {campo('email', 'Email', { type: 'email' })}
+          {campo('telefono', 'Celular del jugador', { type: 'tel', inputMode: 'tel', autoComplete: 'off' })}
+          {campo('email', 'Email', { type: 'email', inputMode: 'email', autoComplete: 'off' })}
         </fieldset>
         <fieldset>
           <legend>Adulto responsable</legend>
           {campo('adulto_nombre', 'Nombre y apellido', { ancho: 'largo' })}
-          {campo('adulto_telefono', 'Celular')}
+          {campo('adulto_telefono', 'Celular', { type: 'tel', inputMode: 'tel', autoComplete: 'off' })}
         </fieldset>
         <fieldset>
           <legend>Club</legend>
